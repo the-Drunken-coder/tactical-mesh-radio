@@ -2,6 +2,7 @@
 
 pub mod airtime;
 pub mod frame;
+pub mod neighbor;
 pub mod reliable_link;
 pub mod sequence_window;
 

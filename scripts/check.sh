@@ -20,3 +20,5 @@ c++ -std=c++17 -Itargets/esp32/modem/include \
 for method in fixed linear exponential; do
   cargo run -q -p tmr-sim -- --method "$method"
 done
+
+cargo run -q -p tmr-sim -- --scenario neighbors

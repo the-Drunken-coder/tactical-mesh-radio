@@ -35,8 +35,15 @@ The first real protocol slice is reliable one-hop delivery:
   custody hold, and local radio failure
 
 Custody is in memory in this first slice. Durable storage across reboot, HMAC
-authentication, fragmentation, neighbor discovery, and routing have not landed
-yet.
+authentication, fragmentation, and routing have not landed yet.
+
+The neighbor-discovery slice adds:
+
+- a versioned broadcast beacon every 2 seconds by default
+- receiver-observed RSSI and SNR in an expiring neighbor table
+- a 6-second default neighbor timeout
+- explicit first-beacon phases so a future slot scheduler owns timing policy
+- no ACK, retry, custody, or forwarding for beacon traffic
 
 The retry timing methods are intentionally small alternatives in Rust's
 `RetryConfig`; none is declared best. New behavior should be introduced at the
@@ -51,6 +58,7 @@ Compare each method under the same deterministic faults:
 cargo run -q -p tmr-sim -- --method fixed
 cargo run -q -p tmr-sim -- --method linear
 cargo run -q -p tmr-sim -- --method exponential
+cargo run -q -p tmr-sim -- --scenario neighbors
 ```
 
 Each command emits one JSON record. The default scenario partitions the data
@@ -73,6 +81,13 @@ channel adds half-duplex radios, overlap collisions, capture threshold, and
 occupied-airtime accounting. A transmission is audible at every node with an
 available directed link from its sender, even when that node is not the frame's
 logical destination.
+
+The neighbor scenario staggers four nodes along a chain, removes both
+directions of the middle link, waits for expiry, restores the link, and verifies
+rediscovery. Its JSON result includes convergence checkpoints, beacon counts,
+airtime, and the maximum live PHY-history size. Long-running beacon tests use
+the same `advance_to` path to verify that collision history stays bounded while
+cumulative airtime remains exact.
 
 ## Two-radio experiment loop
 
@@ -97,8 +112,8 @@ Rust host harness; only raw radio operations cross the serial boundary.
 
 ## What comes next
 
-The next mesh behavior should be one-hop neighbor beacons and an expiring
-neighbor table. Candidate link-scoring and beacon-timing methods can use this
-same pattern: explicit alternatives, identical simulator/radio core, scripted
-faults, and recorded metrics. Routing begins only after those observations are
-available; there is still no exception to the no-flooding rule.
+Candidate link-scoring methods can now use recorded neighbor observations with
+the same experiment pattern: explicit alternatives, scripted faults, and
+recorded metrics. Gradient uplink and source-routed downlink begin only after
+that scoring seam is evidence-backed; there is still no exception to the
+no-flooding rule.

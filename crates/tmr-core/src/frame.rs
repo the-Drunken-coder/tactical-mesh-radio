@@ -13,6 +13,7 @@ pub const MAX_FRAME_PAYLOAD_BYTES: usize = MAX_RADIO_FRAME_BYTES - FRAME_HEADER_
 pub enum FrameType {
     Data = 1,
     Ack = 2,
+    Beacon = 3,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -46,7 +47,12 @@ impl Error for FrameError {}
 
 impl Frame {
     pub fn encode(&self) -> Result<Vec<u8>, FrameError> {
-        if !valid_unicast(self.source) || !valid_unicast(self.destination) {
+        if !valid_unicast(self.source)
+            || match self.frame_type {
+                FrameType::Beacon => self.destination != crate::BROADCAST_NODE,
+                FrameType::Data | FrameType::Ack => !valid_unicast(self.destination),
+            }
+        {
             return Err(FrameError::InvalidAddress);
         }
         if self.payload.len() > MAX_FRAME_PAYLOAD_BYTES {
@@ -83,11 +89,17 @@ impl Frame {
         let frame_type = match bytes[4] {
             1 => FrameType::Data,
             2 => FrameType::Ack,
+            3 => FrameType::Beacon,
             _ => return Err(FrameError::UnknownType),
         };
         let source = NodeId::from_be_bytes([bytes[6], bytes[7]]);
         let destination = NodeId::from_be_bytes([bytes[8], bytes[9]]);
-        if !valid_unicast(source) || !valid_unicast(destination) {
+        if !valid_unicast(source)
+            || match frame_type {
+                FrameType::Beacon => destination != crate::BROADCAST_NODE,
+                FrameType::Data | FrameType::Ack => !valid_unicast(destination),
+            }
+        {
             return Err(FrameError::InvalidAddress);
         }
         let payload_len = usize::from(u16::from_be_bytes([bytes[14], bytes[15]]));
@@ -111,6 +123,7 @@ impl Frame {
 #[cfg(test)]
 mod tests {
     use super::{Frame, FrameError, FrameType};
+    use crate::BROADCAST_NODE;
 
     #[test]
     fn round_trips_stable_wire_bytes() {
@@ -122,8 +135,48 @@ mod tests {
             payload: vec![0x10, 0x20, 0x30],
         };
         let encoded = frame.encode().unwrap();
+        assert_eq!(
+            encoded,
+            vec![
+                b'T', b'M', b'R', 1, 1, 0, 0, 7, 0, 11, 1, 2, 3, 4, 0, 3, 0x10, 0x20, 0x30,
+            ]
+        );
         assert_eq!(&encoded[10..14], &[1, 2, 3, 4]);
         assert_eq!(Frame::decode(&encoded), Ok(frame));
+    }
+
+    #[test]
+    fn beacon_is_the_only_broadcast_frame() {
+        let beacon = Frame {
+            frame_type: FrameType::Beacon,
+            source: 7,
+            destination: BROADCAST_NODE,
+            sequence: 1,
+            payload: vec![1],
+        };
+        let encoded = beacon.encode().unwrap();
+        assert_eq!(Frame::decode(&encoded), Ok(beacon));
+
+        let mut data = Frame {
+            frame_type: FrameType::Data,
+            source: 7,
+            destination: BROADCAST_NODE,
+            sequence: 1,
+            payload: vec![1],
+        };
+        assert_eq!(data.encode(), Err(FrameError::InvalidAddress));
+        data.frame_type = FrameType::Ack;
+        data.payload.clear();
+        assert_eq!(data.encode(), Err(FrameError::InvalidAddress));
+
+        let unicast_beacon = Frame {
+            frame_type: FrameType::Beacon,
+            source: 7,
+            destination: 11,
+            sequence: 1,
+            payload: vec![1],
+        };
+        assert_eq!(unicast_beacon.encode(), Err(FrameError::InvalidAddress));
     }
 
     #[test]

@@ -9,7 +9,7 @@ directly over SPI.
 
 ## Current status
 
-The first reliable-link slice is running:
+The reliable-link and one-hop neighbor-discovery slices are running:
 
 - safe Rust protocol core
 - deterministic event loop and virtual point-to-point PHY
@@ -22,6 +22,10 @@ The first reliable-link slice is running:
 - retained one-hop custody with configurable fixed, linear, or exponential retries
 - deterministic partition/lost-ACK experiments
 - the Rust link engine validated through both connected USB radio modems
+- versioned one-hop broadcast beacons at a 2-second default interval
+- expiring neighbor tables with last-seen RSSI/SNR observations
+- deterministic four-node topology churn and collision coverage
+- bounded simulator PHY history with incremental channel-airtime accounting
 
 No radios were flashed or asked to transmit during bootstrap. A later bounded
 bench calibration reflashed both boards with the repository's measurement
@@ -34,8 +38,9 @@ three methods; see
 and
 [`docs/calibration/2026-07-19-rust-modem.md`](docs/calibration/2026-07-19-rust-modem.md).
 
-This is not routed multi-hop mesh yet. Neighbor discovery and an expiring
-neighbor table are the next protocol slice.
+This is not routed multi-hop mesh yet. Link scoring and gradient/source-route
+selection are the next protocol slice. Durable identity, authentication,
+time synchronization, and scheduled MAC behavior also remain ahead.
 
 ## Build and test
 
@@ -45,6 +50,7 @@ Requirements: Rust 1.87 or newer.
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -q -p tmr-sim -- --method fixed
+cargo run -q -p tmr-sim -- --scenario neighbors
 ```
 
 Or run the same sequence with:
@@ -56,7 +62,7 @@ Or run the same sequence with:
 ## Repository map
 
 ```text
-crates/tmr-core/            safe Rust frames, reliability, and airtime
+crates/tmr-core/            safe Rust frames, reliability, neighbors, and airtime
 crates/tmr-sim/             deterministic event loop and virtual PHY
 crates/tmr-modem-protocol/  framed host/modem wire protocol
 crates/tmr-host/            serial client and two-radio bench harness
