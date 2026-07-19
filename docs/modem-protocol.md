@@ -59,6 +59,12 @@ the actual call time. Hosts must first sample `GetClock`, provide adequate lead
 time, and use the reported error when choosing TDMA guard time. A queued
 transmission is one deep in v1; a second request is rejected.
 
+The modem reserves the final 60 ms before a queued deadline. During that guard
+it defers receive and serial processing. Before the guard, only `Ping`,
+`GetInfo`, `GetClock`, and `CancelTransmit` are accepted while a timestamped
+transmission is pending; radio-changing commands are rejected. Cancellation is
+therefore best-effort and must arrive before the guard begins.
+
 The timestamp is the RadioLib `startTransmit` call boundary, not first RF
 energy. Bench validation shows approximately 6.3 ms of local RadioLib/SPI
 setup before the SX1262 is armed; scheduler experiments must measure and

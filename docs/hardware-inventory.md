@@ -7,8 +7,8 @@ bounded bench validation.
 
 | Unit | Live device path | Live model response | MCU | Radio | Current firmware |
 |---|---|---|---|---|---|
-| A | `/dev/cu.usbserial-0001` | Heltec V3 | ESP32-S3 | SX1262 | `tmr-modem-v1` (MeshCore state backed up) |
-| B | `/dev/cu.usbserial-2` | Heltec V3 | ESP32-S3 | SX1262 | `tmr-modem-v1` (MeshCore state backed up) |
+| A | `/dev/cu.usbserial-0001` | Heltec V3 | ESP32-S3 | SX1262 | repaired `tmr-modem-v1` (MeshCore state backed up) |
+| B | `/dev/cu.usbserial-2` | Heltec V3 | ESP32-S3 | SX1262 | repaired `tmr-modem-v1` (MeshCore state backed up) |
 
 At inventory time, both boards reported 915.8 MHz, BW500, SF5, CR5, repeat
 disabled, and 22 dBm transmit power. That transmit power is recorded state, not
@@ -20,6 +20,10 @@ first custom flash, both radios were reduced to 2 dBm and their persistent
 MeshCore state was backed up. The current modem firmware boots idle, caps power
 at 2 dBm, and defaults to -9 dBm. The completed validation used -9 dBm and left
 both modems idle.
+
+The PR #1 repair build was validated on both boards before publication. Its
+firmware and rollback hashes are recorded in
+[`2026-07-19-pr1-repair.md`](calibration/2026-07-19-pr1-repair.md).
 
 The Mac sees two Silicon Labs CP2102 USB-to-UART bridges (VID `0x10c4`, PID `0xea60`). Both bridges expose the serial string `0001`, so that string cannot uniquely identify a board. Device paths can change after reconnect; scripts must resolve and verify both live endpoints rather than hard-code them.
 
