@@ -1,0 +1,88 @@
+# Experimenting with mesh behavior
+
+The project should make uncertain decisions cheap to test. It should not hide
+them behind a framework.
+
+## Working rule
+
+A behavior begins as an explicit core configuration value. The same portable
+core must then run in both places:
+
+1. a deterministic simulator scenario with controlled faults
+2. the serial-controlled two-radio bench lab
+
+An experiment records its configuration, fault script, delivery result,
+duplicates, retries, custody holds, and airtime. A behavior becomes a default
+only after evidence supports it. Until then, the default is merely a baseline.
+
+## Current experiment surface
+
+The first real protocol slice is reliable one-hop delivery:
+
+- versioned unicast data and ACK frames
+- one sequence number space per sender
+- a 64-frame duplicate window per neighbor
+- per-hop ACK removal from sender custody
+- fast retry cycles followed by retained custody retries
+- fixed, linear, or exponential retry timing
+- counters for every attempt, ACK, retry, duplicate, delivery, malformed frame,
+  custody hold, and local radio failure
+
+Custody is in memory in this first slice. Durable storage across reboot, HMAC
+authentication, fragmentation, neighbor discovery, and routing have not landed
+yet.
+
+The retry timing methods are intentionally small alternatives in Rust's
+`RetryConfig`; none is declared best. New behavior should be introduced at the
+narrowest point that distinguishes it. Add a new enum/config value before
+adding an abstract policy hierarchy.
+
+## Native experiment loop
+
+Compare each method under the same deterministic faults:
+
+```sh
+cargo run -q -p tmr-sim -- --method fixed
+cargo run -q -p tmr-sim -- --method linear
+cargo run -q -p tmr-sim -- --method exponential
+```
+
+Each command emits one JSON record. The default scenario partitions the data
+link for 1.5 seconds and drops the first ACK. Useful controls are:
+
+```text
+--partition-ms N
+--drop-first-acks N
+```
+
+Protocol regressions belong beside the Rust code as deterministic unit tests.
+The simulator CLI is for comparing ideas, not replacing assertions.
+
+## Two-radio experiment loop
+
+The Rust core stays on the host. `targets/esp32/modem/` exposes raw receive,
+immediate transmit, timestamped transmit, and CAD over the framed serial
+protocol. It contains no mesh behavior. The Rust host harness runs normal
+bidirectional delivery, lost-ACK recovery, and partition healing:
+
+```sh
+cargo run -q -p tmr-host -- \
+  --port-a /dev/cu.usbserial-0001 \
+  --port-b /dev/cu.usbserial-2 \
+  --method fixed \
+  --output result.json
+```
+
+Resolve live ports and board identities before every run. Device paths are not
+durable identities.
+
+Every candidate behavior must run unchanged in the deterministic simulator and
+Rust host harness; only raw radio operations cross the serial boundary.
+
+## What comes next
+
+The next mesh behavior should be one-hop neighbor beacons and an expiring
+neighbor table. Candidate link-scoring and beacon-timing methods can use this
+same pattern: explicit alternatives, identical simulator/radio core, scripted
+faults, and recorded metrics. Routing begins only after those observations are
+available; there is still no exception to the no-flooding rule.

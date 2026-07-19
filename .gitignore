@@ -1,0 +1,9 @@
+/build/
+/target/
+/.cache/
+.pio/
+__pycache__/
+/.idea/
+/.vscode/
+.DS_Store
+compile_commands.json
