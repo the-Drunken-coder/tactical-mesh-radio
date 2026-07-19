@@ -9,6 +9,7 @@ pub const FRAME_ESCAPE: u8 = 0xdb;
 pub const TRANSPOSED_END: u8 = 0xdc;
 pub const TRANSPOSED_ESCAPE: u8 = 0xdd;
 pub const MAX_BODY_BYTES: usize = 512;
+pub const MAX_RF_BYTES: usize = 255;
 const HEADER_BYTES: usize = 4;
 const CRC_BYTES: usize = 2;
 
@@ -291,5 +292,34 @@ mod tests {
             .expect("one packet")
             .unwrap();
         assert_eq!(packet_out, packet);
+    }
+
+    #[test]
+    fn every_kind_discriminant_round_trips() {
+        let kinds = [
+            Kind::Ping,
+            Kind::GetInfo,
+            Kind::GetClock,
+            Kind::Configure,
+            Kind::SetReceive,
+            Kind::TransmitNow,
+            Kind::TransmitAt,
+            Kind::CancelTransmit,
+            Kind::Cad,
+            Kind::Pong,
+            Kind::Info,
+            Kind::ClockReport,
+            Kind::ConfigureResult,
+            Kind::ReceiveState,
+            Kind::TransmitResult,
+            Kind::ReceivedFrame,
+            Kind::CadResult,
+            Kind::TransmitQueued,
+            Kind::CancelResult,
+            Kind::Error,
+        ];
+        for kind in kinds {
+            assert_eq!(Kind::try_from(kind as u8), Ok(kind));
+        }
     }
 }
