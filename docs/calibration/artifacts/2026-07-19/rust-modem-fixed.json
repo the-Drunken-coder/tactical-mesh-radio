@@ -1,0 +1,8 @@
+{
+  "verdict": "VERIFIED",
+  "method": "fixed",
+  "timestamped_tx": {"deadline_us": 1879107, "called_us": 1879115, "error_us": 8, "setup_us": 6312, "radio_tx_us": 11835, "cleanup_us": 142},
+  "normal_bidirectional": true,
+  "lost_ack": {"retries": 1, "duplicates": 1, "deliveries": 1},
+  "partition": {"attempts": 5, "retries": 4, "custody_holds": 1, "deliveries": 1}
+}

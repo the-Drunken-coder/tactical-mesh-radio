@@ -1,0 +1,9 @@
+{
+  "verdict": "VERIFIED",
+  "method": "exponential",
+  "modem_contract": {"rejection_ms": 4, "configuration_rollback": true, "phantom_receive_absent": true, "cad_receive_recovered": true},
+  "timestamped_tx": {"deadline_us": 2484405, "called_us": 2484409, "error_us": 4, "setup_us": 1171, "radio_tx_us": 11836, "cleanup_us": 143},
+  "normal_bidirectional": true,
+  "lost_ack": {"retries": 1, "duplicates": 1, "deliveries": 1},
+  "partition": {"attempts": 4, "retries": 3, "custody_holds": 1, "deliveries": 1}
+}

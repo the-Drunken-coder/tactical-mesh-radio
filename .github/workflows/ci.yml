@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy,rustfmt
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Test
+        run: cargo test --workspace
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Native modem clock test
+        run: |
+          test_binary="$(mktemp "${RUNNER_TEMP}/tmr-clock-test.XXXXXX")"
+          trap 'rm -f "$test_binary"' EXIT
+          c++ -std=c++17 -Itargets/esp32/modem/include \
+            targets/esp32/modem/test/native/test_monotonic_clock.cpp \
+            -o "$test_binary"
+          "$test_binary"
+
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.87.0
+      - name: Test declared MSRV
+        run: cargo test --workspace

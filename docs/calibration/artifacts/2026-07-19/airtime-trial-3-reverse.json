@@ -1,0 +1,1371 @@
+{
+  "verdict": "VERIFIED",
+  "claim": "For every tested LoRa configuration and payload size, median SX1262 SetTx-to-TxDone time is within max(2500 us, 5%) of the portable core airtime prediction, and every frame is delivered in the bounded -9 dBm desk trials.",
+  "started_at_utc": "2026-07-19T06:47:01Z",
+  "ports": {
+    "a": "/dev/cu.usbserial-2",
+    "b": "/dev/cu.usbserial-0001"
+  },
+  "power_dbm": -9,
+  "trials_per_case": 5,
+  "gap_seconds": 0.2,
+  "results": [
+    {
+      "case": {
+        "spreading_factor": 5,
+        "bandwidth_khz": 500.0,
+        "coding_rate": 5,
+        "payload_bytes": 8
+      },
+      "predicted_airtime_us": 2896,
+      "median_measured_radio_tx_us": 2956,
+      "delta_us": 60,
+      "delta_percent": 2.072,
+      "tolerance_us": 2500,
+      "airtime_within_tolerance": true,
+      "delivery_ratio": 1.0,
+      "trials": [
+        {
+          "sequence": 1,
+          "tx": {
+            "type": "tx",
+            "sequence": 1,
+            "length": 8,
+            "state": 0,
+            "elapsed_us": 9350,
+            "setup_us": 6245,
+            "radio_tx_us": 2961,
+            "finish_us": 144,
+            "host_monotonic_ns": 2467381625,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 1,
+            "length": 8,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -49.0,
+            "snr_db": 7.5,
+            "frequency_error_hz": -372.0,
+            "host_monotonic_ns": 2475538666,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 2,
+          "tx": {
+            "type": "tx",
+            "sequence": 2,
+            "length": 8,
+            "state": 0,
+            "elapsed_us": 9409,
+            "setup_us": 6313,
+            "radio_tx_us": 2957,
+            "finish_us": 139,
+            "host_monotonic_ns": 2708234666,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 2,
+            "length": 8,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -50.0,
+            "snr_db": 7.0,
+            "frequency_error_hz": -620.0,
+            "host_monotonic_ns": 2709763333,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 3,
+          "tx": {
+            "type": "tx",
+            "sequence": 3,
+            "length": 8,
+            "state": 0,
+            "elapsed_us": 9350,
+            "setup_us": 6253,
+            "radio_tx_us": 2956,
+            "finish_us": 141,
+            "host_monotonic_ns": 2937485583,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 3,
+            "length": 8,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -50.0,
+            "snr_db": 7.5,
+            "frequency_error_hz": -372.0,
+            "host_monotonic_ns": 2940490750,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 4,
+          "tx": {
+            "type": "tx",
+            "sequence": 4,
+            "length": 8,
+            "state": 0,
+            "elapsed_us": 9363,
+            "setup_us": 6272,
+            "radio_tx_us": 2950,
+            "finish_us": 141,
+            "host_monotonic_ns": 3162761083,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 4,
+            "length": 8,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -50.0,
+            "snr_db": 7.5,
+            "frequency_error_hz": -620.0,
+            "host_monotonic_ns": 3165395666,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 5,
+          "tx": {
+            "type": "tx",
+            "sequence": 5,
+            "length": 8,
+            "state": 0,
+            "elapsed_us": 9373,
+            "setup_us": 6275,
+            "radio_tx_us": 2956,
+            "finish_us": 142,
+            "host_monotonic_ns": 3392535958,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 5,
+            "length": 8,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -48.0,
+            "snr_db": 8.0,
+            "frequency_error_hz": -620.0,
+            "host_monotonic_ns": 3395481250,
+            "endpoint": "b"
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "spreading_factor": 5,
+        "bandwidth_khz": 500.0,
+        "coding_rate": 5,
+        "payload_bytes": 64
+      },
+      "predicted_airtime_us": 9936,
+      "median_measured_radio_tx_us": 10315,
+      "delta_us": 379,
+      "delta_percent": 3.814,
+      "tolerance_us": 2500,
+      "airtime_within_tolerance": true,
+      "delivery_ratio": 1.0,
+      "trials": [
+        {
+          "sequence": 6,
+          "tx": {
+            "type": "tx",
+            "sequence": 6,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 17028,
+            "setup_us": 6570,
+            "radio_tx_us": 10316,
+            "finish_us": 142,
+            "host_monotonic_ns": 3730374750,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 6,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -48.0,
+            "snr_db": 7.75,
+            "frequency_error_hz": -620.0,
+            "host_monotonic_ns": 3732526583,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 7,
+          "tx": {
+            "type": "tx",
+            "sequence": 7,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 17062,
+            "setup_us": 6609,
+            "radio_tx_us": 10313,
+            "finish_us": 140,
+            "host_monotonic_ns": 3966782416,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 7,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -48.0,
+            "snr_db": 8.75,
+            "frequency_error_hz": -620.0,
+            "host_monotonic_ns": 3968655458,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 8,
+          "tx": {
+            "type": "tx",
+            "sequence": 8,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 17058,
+            "setup_us": 6604,
+            "radio_tx_us": 10315,
+            "finish_us": 139,
+            "host_monotonic_ns": 4200598791,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 8,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -50.0,
+            "snr_db": 8.25,
+            "frequency_error_hz": -372.0,
+            "host_monotonic_ns": 4204580541,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 9,
+          "tx": {
+            "type": "tx",
+            "sequence": 9,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 17054,
+            "setup_us": 6601,
+            "radio_tx_us": 10314,
+            "finish_us": 139,
+            "host_monotonic_ns": 4440042666,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 9,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -50.0,
+            "snr_db": 8.0,
+            "frequency_error_hz": -620.0,
+            "host_monotonic_ns": 4442144666,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 10,
+          "tx": {
+            "type": "tx",
+            "sequence": 10,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 17048,
+            "setup_us": 6589,
+            "radio_tx_us": 10319,
+            "finish_us": 140,
+            "host_monotonic_ns": 4677293375,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 10,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -50.0,
+            "snr_db": 7.5,
+            "frequency_error_hz": -372.0,
+            "host_monotonic_ns": 4679595500,
+            "endpoint": "b"
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "spreading_factor": 5,
+        "bandwidth_khz": 500.0,
+        "coding_rate": 5,
+        "payload_bytes": 255
+      },
+      "predicted_airtime_us": 34576,
+      "median_measured_radio_tx_us": 34636,
+      "delta_us": 60,
+      "delta_percent": 0.174,
+      "tolerance_us": 2500,
+      "airtime_within_tolerance": true,
+      "delivery_ratio": 1.0,
+      "trials": [
+        {
+          "sequence": 11,
+          "tx": {
+            "type": "tx",
+            "sequence": 11,
+            "length": 255,
+            "state": 0,
+            "elapsed_us": 42489,
+            "setup_us": 7708,
+            "radio_tx_us": 34641,
+            "finish_us": 140,
+            "host_monotonic_ns": 5046282333,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 11,
+            "length": 255,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -50.0,
+            "snr_db": 7.5,
+            "frequency_error_hz": -620.0,
+            "host_monotonic_ns": 5050466041,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 12,
+          "tx": {
+            "type": "tx",
+            "sequence": 12,
+            "length": 255,
+            "state": 0,
+            "elapsed_us": 42517,
+            "setup_us": 7749,
+            "radio_tx_us": 34629,
+            "finish_us": 139,
+            "host_monotonic_ns": 5313560416,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 12,
+            "length": 255,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -50.0,
+            "snr_db": 8.75,
+            "frequency_error_hz": -372.0,
+            "host_monotonic_ns": 5315718125,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 13,
+          "tx": {
+            "type": "tx",
+            "sequence": 13,
+            "length": 255,
+            "state": 0,
+            "elapsed_us": 42494,
+            "setup_us": 7717,
+            "radio_tx_us": 34636,
+            "finish_us": 141,
+            "host_monotonic_ns": 5576570083,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 13,
+            "length": 255,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -50.0,
+            "snr_db": 7.5,
+            "frequency_error_hz": -372.0,
+            "host_monotonic_ns": 5580505166,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 14,
+          "tx": {
+            "type": "tx",
+            "sequence": 14,
+            "length": 255,
+            "state": 0,
+            "elapsed_us": 42490,
+            "setup_us": 7718,
+            "radio_tx_us": 34633,
+            "finish_us": 139,
+            "host_monotonic_ns": 5840468166,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 14,
+            "length": 255,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -50.0,
+            "snr_db": 8.0,
+            "frequency_error_hz": -620.0,
+            "host_monotonic_ns": 5841462541,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 15,
+          "tx": {
+            "type": "tx",
+            "sequence": 15,
+            "length": 255,
+            "state": 0,
+            "elapsed_us": 42487,
+            "setup_us": 7711,
+            "radio_tx_us": 34637,
+            "finish_us": 139,
+            "host_monotonic_ns": 6105895375,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 15,
+            "length": 255,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -50.0,
+            "snr_db": 7.75,
+            "frequency_error_hz": -372.0,
+            "host_monotonic_ns": 6107489875,
+            "endpoint": "b"
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "spreading_factor": 7,
+        "bandwidth_khz": 500.0,
+        "coding_rate": 5,
+        "payload_bytes": 64
+      },
+      "predicted_airtime_us": 29504,
+      "median_measured_radio_tx_us": 29757,
+      "delta_us": 253,
+      "delta_percent": 0.858,
+      "tolerance_us": 2500,
+      "airtime_within_tolerance": true,
+      "delivery_ratio": 1.0,
+      "trials": [
+        {
+          "sequence": 16,
+          "tx": {
+            "type": "tx",
+            "sequence": 16,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 36484,
+            "setup_us": 6586,
+            "radio_tx_us": 29757,
+            "finish_us": 141,
+            "host_monotonic_ns": 6467410500,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 16,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -47.0,
+            "snr_db": 13.25,
+            "frequency_error_hz": -465.0,
+            "host_monotonic_ns": 6473032208,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 17,
+          "tx": {
+            "type": "tx",
+            "sequence": 17,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 36508,
+            "setup_us": 6617,
+            "radio_tx_us": 29752,
+            "finish_us": 139,
+            "host_monotonic_ns": 6724214291,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 17,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -49.0,
+            "snr_db": 11.25,
+            "frequency_error_hz": -403.0,
+            "host_monotonic_ns": 6726533041,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 18,
+          "tx": {
+            "type": "tx",
+            "sequence": 18,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 36479,
+            "setup_us": 6583,
+            "radio_tx_us": 29757,
+            "finish_us": 139,
+            "host_monotonic_ns": 6978217250,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 18,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -47.0,
+            "snr_db": 13.25,
+            "frequency_error_hz": -403.0,
+            "host_monotonic_ns": 6980436791,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 19,
+          "tx": {
+            "type": "tx",
+            "sequence": 19,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 36496,
+            "setup_us": 6602,
+            "radio_tx_us": 29755,
+            "finish_us": 139,
+            "host_monotonic_ns": 7238671958,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 19,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -48.0,
+            "snr_db": 11.5,
+            "frequency_error_hz": -465.0,
+            "host_monotonic_ns": 7240079541,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 20,
+          "tx": {
+            "type": "tx",
+            "sequence": 20,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 36483,
+            "setup_us": 6585,
+            "radio_tx_us": 29758,
+            "finish_us": 140,
+            "host_monotonic_ns": 7495209041,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 20,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -48.0,
+            "snr_db": 11.25,
+            "frequency_error_hz": -403.0,
+            "host_monotonic_ns": 7497439625,
+            "endpoint": "b"
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "spreading_factor": 9,
+        "bandwidth_khz": 125.0,
+        "coding_rate": 5,
+        "payload_bytes": 64
+      },
+      "predicted_airtime_us": 390144,
+      "median_measured_radio_tx_us": 390391,
+      "delta_us": 247,
+      "delta_percent": 0.063,
+      "tolerance_us": 19507,
+      "airtime_within_tolerance": true,
+      "delivery_ratio": 1.0,
+      "trials": [
+        {
+          "sequence": 21,
+          "tx": {
+            "type": "tx",
+            "sequence": 21,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 397117,
+            "setup_us": 6581,
+            "radio_tx_us": 390395,
+            "finish_us": 141,
+            "host_monotonic_ns": 8222636625,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 21,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -48.0,
+            "snr_db": 11.0,
+            "frequency_error_hz": -439.81,
+            "host_monotonic_ns": 8226535833,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 22,
+          "tx": {
+            "type": "tx",
+            "sequence": 22,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 397137,
+            "setup_us": 6607,
+            "radio_tx_us": 390391,
+            "finish_us": 139,
+            "host_monotonic_ns": 8842175375,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 22,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -48.0,
+            "snr_db": 10.75,
+            "frequency_error_hz": -439.81,
+            "host_monotonic_ns": 8847718583,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 23,
+          "tx": {
+            "type": "tx",
+            "sequence": 23,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 397118,
+            "setup_us": 6583,
+            "radio_tx_us": 390394,
+            "finish_us": 141,
+            "host_monotonic_ns": 9464184750,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 23,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -49.0,
+            "snr_db": 11.0,
+            "frequency_error_hz": -439.81,
+            "host_monotonic_ns": 9470682916,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 24,
+          "tx": {
+            "type": "tx",
+            "sequence": 24,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 397119,
+            "setup_us": 6592,
+            "radio_tx_us": 390388,
+            "finish_us": 139,
+            "host_monotonic_ns": 10090180083,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 24,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -48.0,
+            "snr_db": 11.0,
+            "frequency_error_hz": -443.69,
+            "host_monotonic_ns": 10092485791,
+            "endpoint": "b"
+          }
+        },
+        {
+          "sequence": 25,
+          "tx": {
+            "type": "tx",
+            "sequence": 25,
+            "length": 64,
+            "state": 0,
+            "elapsed_us": 397111,
+            "setup_us": 6581,
+            "radio_tx_us": 390389,
+            "finish_us": 141,
+            "host_monotonic_ns": 10708171875,
+            "endpoint": "a"
+          },
+          "rx": {
+            "type": "rx_packet",
+            "sequence": 25,
+            "length": 64,
+            "state": 0,
+            "valid": true,
+            "rssi_dbm": -49.0,
+            "snr_db": 10.75,
+            "frequency_error_hz": -443.69,
+            "host_monotonic_ns": 10713502208,
+            "endpoint": "b"
+          }
+        }
+      ]
+    }
+  ],
+  "serial_transcript": [
+    {
+      "host_monotonic_ns": 200224958,
+      "endpoint": "a",
+      "line": "ESP-ROM:esp32s3-20210327"
+    },
+    {
+      "host_monotonic_ns": 205372291,
+      "endpoint": "a",
+      "line": "Build:Mar 27 2021"
+    },
+    {
+      "host_monotonic_ns": 209361708,
+      "endpoint": "a",
+      "line": "rst:0x1 (POWERON),boot:0x29 (SPI_FAST_FLASH_BOOT)"
+    },
+    {
+      "host_monotonic_ns": 210255916,
+      "endpoint": "a",
+      "line": "SPIWP:0xee"
+    },
+    {
+      "host_monotonic_ns": 212300583,
+      "endpoint": "a",
+      "line": "mode:DIO, clock div:1"
+    },
+    {
+      "host_monotonic_ns": 215239625,
+      "endpoint": "a",
+      "line": "load:0x3fce3808,len:0x4bc"
+    },
+    {
+      "host_monotonic_ns": 217235458,
+      "endpoint": "a",
+      "line": "load:0x403c9700,len:0xbd8"
+    },
+    {
+      "host_monotonic_ns": 219289416,
+      "endpoint": "a",
+      "line": "load:0x403cc700,len:0x2a0c"
+    },
+    {
+      "host_monotonic_ns": 221245625,
+      "endpoint": "a",
+      "line": "entry 0x403c98d0"
+    },
+    {
+      "host_monotonic_ns": 338769583,
+      "endpoint": "b",
+      "line": "ESP-ROM:esp32s3-20210327"
+    },
+    {
+      "host_monotonic_ns": 341431750,
+      "endpoint": "b",
+      "line": "Build:Mar 27 2021"
+    },
+    {
+      "host_monotonic_ns": 345522541,
+      "endpoint": "b",
+      "line": "rst:0x1 (POWERON),boot:0x28 (SPI_FAST_FLASH_BOOT)"
+    },
+    {
+      "host_monotonic_ns": 346534541,
+      "endpoint": "b",
+      "line": "SPIWP:0xee"
+    },
+    {
+      "host_monotonic_ns": 348602916,
+      "endpoint": "b",
+      "line": "mode:DIO, clock div:1"
+    },
+    {
+      "host_monotonic_ns": 355600625,
+      "endpoint": "b",
+      "line": "load:0x3fce3808,len:0x4bc"
+    },
+    {
+      "host_monotonic_ns": 355759125,
+      "endpoint": "b",
+      "line": "load:0x403c9700,len:0xbd8"
+    },
+    {
+      "host_monotonic_ns": 356470166,
+      "endpoint": "b",
+      "line": "load:0x403cc700,len:0x2a0c"
+    },
+    {
+      "host_monotonic_ns": 357417041,
+      "endpoint": "b",
+      "line": "entry 0x403c98d0"
+    },
+    {
+      "host_monotonic_ns": 1538399958,
+      "endpoint": "a",
+      "line": "{\"type\":\"ready\",\"firmware\":\"tmr-calibration-v2\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 1555205666,
+      "endpoint": "a",
+      "line": "{\"type\":\"info\",\"firmware\":\"tmr-calibration-v2\",\"frequency_mhz\":915.800,\"bandwidth_khz\":500.0,\"spreading_factor\":7,\"coding_rate\":5,\"power_dbm\":2,\"radio_ready\":true,\"listening\":false}"
+    },
+    {
+      "host_monotonic_ns": 1688105333,
+      "endpoint": "b",
+      "line": "{\"type\":\"ready\",\"firmware\":\"tmr-calibration-v2\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 1700604875,
+      "endpoint": "b",
+      "line": "{\"type\":\"info\",\"firmware\":\"tmr-calibration-v2\",\"frequency_mhz\":915.800,\"bandwidth_khz\":500.0,\"spreading_factor\":7,\"coding_rate\":5,\"power_dbm\":2,\"radio_ready\":true,\"listening\":false}"
+    },
+    {
+      "host_monotonic_ns": 2341373250,
+      "endpoint": "a",
+      "line": "{\"type\":\"pong\"}"
+    },
+    {
+      "host_monotonic_ns": 2345451666,
+      "endpoint": "b",
+      "line": "{\"type\":\"pong\"}"
+    },
+    {
+      "host_monotonic_ns": 2386831541,
+      "endpoint": "a",
+      "line": "{\"type\":\"config\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 2424588833,
+      "endpoint": "b",
+      "line": "{\"type\":\"config\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 2437572541,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 2467381625,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":1,\"length\":8,\"state\":0,\"elapsed_us\":9350,\"setup_us\":6245,\"radio_tx_us\":2961,\"finish_us\":144}"
+    },
+    {
+      "host_monotonic_ns": 2475538666,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":1,\"length\":8,\"state\":0,\"valid\":true,\"rssi_dbm\":-49.00,\"snr_db\":7.50,\"frequency_error_hz\":-372.00}"
+    },
+    {
+      "host_monotonic_ns": 2478319750,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-43.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 2708234666,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":2,\"length\":8,\"state\":0,\"elapsed_us\":9409,\"setup_us\":6313,\"radio_tx_us\":2957,\"finish_us\":139}"
+    },
+    {
+      "host_monotonic_ns": 2709763333,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":2,\"length\":8,\"state\":0,\"valid\":true,\"rssi_dbm\":-50.00,\"snr_db\":7.00,\"frequency_error_hz\":-620.00}"
+    },
+    {
+      "host_monotonic_ns": 2714203208,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-43.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 2937485583,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":3,\"length\":8,\"state\":0,\"elapsed_us\":9350,\"setup_us\":6253,\"radio_tx_us\":2956,\"finish_us\":141}"
+    },
+    {
+      "host_monotonic_ns": 2940490750,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":3,\"length\":8,\"state\":0,\"valid\":true,\"rssi_dbm\":-50.00,\"snr_db\":7.50,\"frequency_error_hz\":-372.00}"
+    },
+    {
+      "host_monotonic_ns": 2948319583,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-43.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 3162761083,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":4,\"length\":8,\"state\":0,\"elapsed_us\":9363,\"setup_us\":6272,\"radio_tx_us\":2950,\"finish_us\":141}"
+    },
+    {
+      "host_monotonic_ns": 3165395666,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":4,\"length\":8,\"state\":0,\"valid\":true,\"rssi_dbm\":-50.00,\"snr_db\":7.50,\"frequency_error_hz\":-620.00}"
+    },
+    {
+      "host_monotonic_ns": 3174246833,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-43.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 3392535958,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":5,\"length\":8,\"state\":0,\"elapsed_us\":9373,\"setup_us\":6275,\"radio_tx_us\":2956,\"finish_us\":142}"
+    },
+    {
+      "host_monotonic_ns": 3395481250,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":5,\"length\":8,\"state\":0,\"valid\":true,\"rssi_dbm\":-48.00,\"snr_db\":8.00,\"frequency_error_hz\":-620.00}"
+    },
+    {
+      "host_monotonic_ns": 3404643541,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-43.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 3605629750,
+      "endpoint": "b",
+      "line": "{\"type\":\"idle\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 3644354958,
+      "endpoint": "a",
+      "line": "{\"type\":\"config\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 3682662958,
+      "endpoint": "b",
+      "line": "{\"type\":\"config\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 3692648083,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 3730374750,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":6,\"length\":64,\"state\":0,\"elapsed_us\":17028,\"setup_us\":6570,\"radio_tx_us\":10316,\"finish_us\":142}"
+    },
+    {
+      "host_monotonic_ns": 3732526583,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":6,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-48.00,\"snr_db\":7.75,\"frequency_error_hz\":-620.00}"
+    },
+    {
+      "host_monotonic_ns": 3741313750,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-15.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 3966782416,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":7,\"length\":64,\"state\":0,\"elapsed_us\":17062,\"setup_us\":6609,\"radio_tx_us\":10313,\"finish_us\":140}"
+    },
+    {
+      "host_monotonic_ns": 3968655458,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":7,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-48.00,\"snr_db\":8.75,\"frequency_error_hz\":-620.00}"
+    },
+    {
+      "host_monotonic_ns": 3977313250,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-15.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 4200598791,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":8,\"length\":64,\"state\":0,\"elapsed_us\":17058,\"setup_us\":6604,\"radio_tx_us\":10315,\"finish_us\":139}"
+    },
+    {
+      "host_monotonic_ns": 4204580541,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":8,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-50.00,\"snr_db\":8.25,\"frequency_error_hz\":-372.00}"
+    },
+    {
+      "host_monotonic_ns": 4211414375,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-15.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 4440042666,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":9,\"length\":64,\"state\":0,\"elapsed_us\":17054,\"setup_us\":6601,\"radio_tx_us\":10314,\"finish_us\":139}"
+    },
+    {
+      "host_monotonic_ns": 4442144666,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":9,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-50.00,\"snr_db\":8.00,\"frequency_error_hz\":-620.00}"
+    },
+    {
+      "host_monotonic_ns": 4446323208,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-15.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 4677293375,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":10,\"length\":64,\"state\":0,\"elapsed_us\":17048,\"setup_us\":6589,\"radio_tx_us\":10319,\"finish_us\":140}"
+    },
+    {
+      "host_monotonic_ns": 4679595500,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":10,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-50.00,\"snr_db\":7.50,\"frequency_error_hz\":-372.00}"
+    },
+    {
+      "host_monotonic_ns": 4689224166,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-15.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 4891626416,
+      "endpoint": "b",
+      "line": "{\"type\":\"idle\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 4930357125,
+      "endpoint": "a",
+      "line": "{\"type\":\"config\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 4972599166,
+      "endpoint": "b",
+      "line": "{\"type\":\"config\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 4982570083,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 5046282333,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":11,\"length\":255,\"state\":0,\"elapsed_us\":42489,\"setup_us\":7708,\"radio_tx_us\":34641,\"finish_us\":140}"
+    },
+    {
+      "host_monotonic_ns": 5050466041,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":11,\"length\":255,\"state\":0,\"valid\":true,\"rssi_dbm\":-50.00,\"snr_db\":7.50,\"frequency_error_hz\":-620.00}"
+    },
+    {
+      "host_monotonic_ns": 5057260875,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 5313560416,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":12,\"length\":255,\"state\":0,\"elapsed_us\":42517,\"setup_us\":7749,\"radio_tx_us\":34629,\"finish_us\":139}"
+    },
+    {
+      "host_monotonic_ns": 5315718125,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":12,\"length\":255,\"state\":0,\"valid\":true,\"rssi_dbm\":-50.00,\"snr_db\":8.75,\"frequency_error_hz\":-372.00}"
+    },
+    {
+      "host_monotonic_ns": 5323518500,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 5576570083,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":13,\"length\":255,\"state\":0,\"elapsed_us\":42494,\"setup_us\":7717,\"radio_tx_us\":34636,\"finish_us\":141}"
+    },
+    {
+      "host_monotonic_ns": 5580505166,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":13,\"length\":255,\"state\":0,\"valid\":true,\"rssi_dbm\":-50.00,\"snr_db\":7.50,\"frequency_error_hz\":-372.00}"
+    },
+    {
+      "host_monotonic_ns": 5587593791,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 5840468166,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":14,\"length\":255,\"state\":0,\"elapsed_us\":42490,\"setup_us\":7718,\"radio_tx_us\":34633,\"finish_us\":139}"
+    },
+    {
+      "host_monotonic_ns": 5841462541,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":14,\"length\":255,\"state\":0,\"valid\":true,\"rssi_dbm\":-50.00,\"snr_db\":8.00,\"frequency_error_hz\":-620.00}"
+    },
+    {
+      "host_monotonic_ns": 5849285750,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 6105895375,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":15,\"length\":255,\"state\":0,\"elapsed_us\":42487,\"setup_us\":7711,\"radio_tx_us\":34637,\"finish_us\":139}"
+    },
+    {
+      "host_monotonic_ns": 6107489875,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":15,\"length\":255,\"state\":0,\"valid\":true,\"rssi_dbm\":-50.00,\"snr_db\":7.75,\"frequency_error_hz\":-372.00}"
+    },
+    {
+      "host_monotonic_ns": 6113274833,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 6319655541,
+      "endpoint": "b",
+      "line": "{\"type\":\"idle\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 6358187791,
+      "endpoint": "a",
+      "line": "{\"type\":\"config\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 6395463375,
+      "endpoint": "b",
+      "line": "{\"type\":\"config\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 6406017208,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 6467410500,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":16,\"length\":64,\"state\":0,\"elapsed_us\":36484,\"setup_us\":6586,\"radio_tx_us\":29757,\"finish_us\":141}"
+    },
+    {
+      "host_monotonic_ns": 6473032208,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":16,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-47.00,\"snr_db\":13.25,\"frequency_error_hz\":-465.00}"
+    },
+    {
+      "host_monotonic_ns": 6478261541,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 6724214291,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":17,\"length\":64,\"state\":0,\"elapsed_us\":36508,\"setup_us\":6617,\"radio_tx_us\":29752,\"finish_us\":139}"
+    },
+    {
+      "host_monotonic_ns": 6726533041,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":17,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-49.00,\"snr_db\":11.25,\"frequency_error_hz\":-403.00}"
+    },
+    {
+      "host_monotonic_ns": 6737442791,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 6978217250,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":18,\"length\":64,\"state\":0,\"elapsed_us\":36479,\"setup_us\":6583,\"radio_tx_us\":29757,\"finish_us\":139}"
+    },
+    {
+      "host_monotonic_ns": 6980436791,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":18,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-47.00,\"snr_db\":13.25,\"frequency_error_hz\":-403.00}"
+    },
+    {
+      "host_monotonic_ns": 6989256375,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 7238671958,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":19,\"length\":64,\"state\":0,\"elapsed_us\":36496,\"setup_us\":6602,\"radio_tx_us\":29755,\"finish_us\":139}"
+    },
+    {
+      "host_monotonic_ns": 7240079541,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":19,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-48.00,\"snr_db\":11.50,\"frequency_error_hz\":-465.00}"
+    },
+    {
+      "host_monotonic_ns": 7248284250,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 7495209041,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":20,\"length\":64,\"state\":0,\"elapsed_us\":36483,\"setup_us\":6585,\"radio_tx_us\":29758,\"finish_us\":140}"
+    },
+    {
+      "host_monotonic_ns": 7497439625,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":20,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-48.00,\"snr_db\":11.25,\"frequency_error_hz\":-403.00}"
+    },
+    {
+      "host_monotonic_ns": 7506851083,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 7708429291,
+      "endpoint": "b",
+      "line": "{\"type\":\"idle\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 7747210583,
+      "endpoint": "a",
+      "line": "{\"type\":\"config\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 7787393375,
+      "endpoint": "b",
+      "line": "{\"type\":\"config\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 7797614125,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx\",\"state\":0}"
+    },
+    {
+      "host_monotonic_ns": 8222636625,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":21,\"length\":64,\"state\":0,\"elapsed_us\":397117,\"setup_us\":6581,\"radio_tx_us\":390395,\"finish_us\":141}"
+    },
+    {
+      "host_monotonic_ns": 8226535833,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":21,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-48.00,\"snr_db\":11.00,\"frequency_error_hz\":-439.81}"
+    },
+    {
+      "host_monotonic_ns": 8231197458,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 8842175375,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":22,\"length\":64,\"state\":0,\"elapsed_us\":397137,\"setup_us\":6607,\"radio_tx_us\":390391,\"finish_us\":139}"
+    },
+    {
+      "host_monotonic_ns": 8847718583,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":22,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-48.00,\"snr_db\":10.75,\"frequency_error_hz\":-439.81}"
+    },
+    {
+      "host_monotonic_ns": 8854039083,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 9464184750,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":23,\"length\":64,\"state\":0,\"elapsed_us\":397118,\"setup_us\":6583,\"radio_tx_us\":390394,\"finish_us\":141}"
+    },
+    {
+      "host_monotonic_ns": 9470682916,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":23,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-49.00,\"snr_db\":11.00,\"frequency_error_hz\":-439.81}"
+    },
+    {
+      "host_monotonic_ns": 9475197875,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 10090180083,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":24,\"length\":64,\"state\":0,\"elapsed_us\":397119,\"setup_us\":6592,\"radio_tx_us\":390388,\"finish_us\":139}"
+    },
+    {
+      "host_monotonic_ns": 10092485791,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":24,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-48.00,\"snr_db\":11.00,\"frequency_error_hz\":-443.69}"
+    },
+    {
+      "host_monotonic_ns": 10098231708,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 10708171875,
+      "endpoint": "a",
+      "line": "{\"type\":\"tx\",\"sequence\":25,\"length\":64,\"state\":0,\"elapsed_us\":397111,\"setup_us\":6581,\"radio_tx_us\":390389,\"finish_us\":141}"
+    },
+    {
+      "host_monotonic_ns": 10713502208,
+      "endpoint": "b",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":25,\"length\":64,\"state\":0,\"valid\":true,\"rssi_dbm\":-49.00,\"snr_db\":10.75,\"frequency_error_hz\":-443.69}"
+    },
+    {
+      "host_monotonic_ns": 10723144958,
+      "endpoint": "a",
+      "line": "{\"type\":\"rx_packet\",\"sequence\":0,\"length\":0,\"state\":0,\"valid\":false,\"rssi_dbm\":-41.50,\"snr_db\":-16.00,\"frequency_error_hz\":0.00}"
+    },
+    {
+      "host_monotonic_ns": 10925457458,
+      "endpoint": "b",
+      "line": "{\"type\":\"idle\",\"state\":0}"
+    }
+  ]
+}
