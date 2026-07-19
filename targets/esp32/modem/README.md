@@ -20,7 +20,8 @@ The portable 32-to-64-bit clock extension regression can be run without the
 ESP32 toolchain:
 
 ```sh
-c++ -std=c++17 -Iinclude test/native/test_monotonic_clock.cpp \
-  -o /tmp/tmr-test-monotonic-clock
-/tmp/tmr-test-monotonic-clock
+test_binary="$(mktemp "${TMPDIR:-/tmp}/tmr-clock-test.XXXXXX")"
+trap 'rm -f "$test_binary"' EXIT
+c++ -std=c++17 -Iinclude test/native/test_monotonic_clock.cpp -o "$test_binary"
+"$test_binary"
 ```

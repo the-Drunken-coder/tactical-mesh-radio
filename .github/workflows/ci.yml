@@ -21,10 +21,13 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Native modem clock test
-        run: >-
-          c++ -std=c++17 -Itargets/esp32/modem/include
-          targets/esp32/modem/test/native/test_monotonic_clock.cpp
-          -o /tmp/tmr-test-monotonic-clock && /tmp/tmr-test-monotonic-clock
+        run: |
+          test_binary="$(mktemp "${RUNNER_TEMP}/tmr-clock-test.XXXXXX")"
+          trap 'rm -f "$test_binary"' EXIT
+          c++ -std=c++17 -Itargets/esp32/modem/include \
+            targets/esp32/modem/test/native/test_monotonic_clock.cpp \
+            -o "$test_binary"
+          "$test_binary"
 
   msrv:
     runs-on: ubuntu-latest

@@ -165,6 +165,9 @@ impl Decoder {
             let raw = std::mem::take(&mut self.buffer);
             return Some(Packet::decode(&raw));
         }
+        if !self.in_frame {
+            return None;
+        }
         if self.buffer.len() > HEADER_BYTES + MAX_BODY_BYTES + CRC_BYTES {
             self.buffer.clear();
             self.escaped = false;
@@ -240,7 +243,7 @@ pub fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Decoder, FRAME_END, FRAME_ESCAPE, Kind, Packet};
+    use super::{Decoder, FRAME_END, FRAME_ESCAPE, Kind, MAX_BODY_BYTES, Packet};
 
     #[test]
     fn round_trips_escaped_binary_incrementally() {
@@ -292,6 +295,23 @@ mod tests {
             .expect("one packet")
             .unwrap();
         assert_eq!(packet_out, packet);
+    }
+
+    #[test]
+    fn ignores_unbounded_boot_noise_before_first_boundary() {
+        let packet = Packet {
+            kind: Kind::Ping,
+            request_id: 10,
+            body: Vec::new(),
+        };
+        let mut stream = vec![b'x'; 4 * MAX_BODY_BYTES];
+        stream.extend_from_slice(&packet.encode().unwrap());
+        let mut decoder = Decoder::default();
+        let results: Vec<_> = stream
+            .into_iter()
+            .filter_map(|byte| decoder.push(byte))
+            .collect();
+        assert_eq!(results, vec![Ok(packet)]);
     }
 
     #[test]
