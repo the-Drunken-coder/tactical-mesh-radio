@@ -39,6 +39,9 @@ three methods; see
 [`docs/calibration/2026-07-19-mesh-link.md`](docs/calibration/2026-07-19-mesh-link.md)
 and
 [`docs/calibration/2026-07-19-rust-modem.md`](docs/calibration/2026-07-19-rust-modem.md).
+The link-scoring slice and the complete reliable-link bench regression were
+then verified on the same radios without reflashing; see
+[`docs/calibration/2026-07-19-link-scoring.md`](docs/calibration/2026-07-19-link-scoring.md).
 
 This is not routed multi-hop mesh yet. Gradient uplink and source-routed
 downlink are the next protocol slices. Durable identity, authentication, time

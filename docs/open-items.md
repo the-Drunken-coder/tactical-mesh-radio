@@ -14,6 +14,8 @@ These do not block the simulator-first scaffold.
 
 - Deterministic signal, delivery, and balanced link-scoring methods consume
   directional neighbor observations without changing the beacon wire format.
+- Both USB modems passed the bidirectional scoring scenario and full reliable-
+  link regression at the -9 dBm Part 15 bench profile.
 - Simulator collision history is bounded by maximum link delay plus maximum
   frame airtime. Channel occupancy is accumulated incrementally, so pruning
   live history does not change cumulative airtime totals.
