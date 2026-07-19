@@ -9,6 +9,37 @@ const SEND_WINDOW_CAPACITY: usize = 63;
 const MAX_SEND_DISTANCE: u32 = 63;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TransmitOutcome {
+    pub accepted: bool,
+    pub duration_us: u64,
+}
+
+impl TransmitOutcome {
+    pub const fn new(accepted: bool, duration_us: u64) -> Self {
+        Self {
+            accepted,
+            duration_us,
+        }
+    }
+}
+
+pub trait IntoTransmitOutcome {
+    fn into_transmit_outcome(self) -> TransmitOutcome;
+}
+
+impl IntoTransmitOutcome for bool {
+    fn into_transmit_outcome(self) -> TransmitOutcome {
+        TransmitOutcome::new(self, 0)
+    }
+}
+
+impl IntoTransmitOutcome for TransmitOutcome {
+    fn into_transmit_outcome(self) -> TransmitOutcome {
+        self
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RetryMethod {
     Fixed,
     Linear,
@@ -264,7 +295,7 @@ impl ReliableLink {
         Ok(())
     }
 
-    pub fn send<F>(
+    pub fn send<F, R>(
         &mut self,
         destination: NodeId,
         payload: Vec<u8>,
@@ -272,7 +303,8 @@ impl ReliableLink {
         transmit: &mut F,
     ) -> Result<u32, LinkError>
     where
-        F: FnMut(NodeId, &[u8]) -> bool,
+        F: FnMut(NodeId, &[u8]) -> R,
+        R: IntoTransmitOutcome,
     {
         if !valid_unicast(destination) || destination == self.id {
             return Err(LinkError::InvalidDestination);
@@ -310,7 +342,7 @@ impl ReliableLink {
         Ok(sequence)
     }
 
-    pub fn receive<T, D>(
+    pub fn receive<T, D, R>(
         &mut self,
         bytes: &[u8],
         now_us: u64,
@@ -318,7 +350,8 @@ impl ReliableLink {
         deliver: &mut D,
     ) -> Result<(), LinkError>
     where
-        T: FnMut(NodeId, &[u8]) -> bool,
+        T: FnMut(NodeId, &[u8]) -> R,
+        R: IntoTransmitOutcome,
         D: FnMut(NodeId, u32, &[u8]),
     {
         let Ok(frame) = Frame::decode(bytes) else {
@@ -359,7 +392,10 @@ impl ReliableLink {
         }
         .encode()?;
         self.stats.ack_tx = self.stats.ack_tx.saturating_add(1);
-        if !transmit(frame.source, &ack) {
+        if !transmit(frame.source, &ack)
+            .into_transmit_outcome()
+            .accepted
+        {
             self.stats.local_tx_failures = self.stats.local_tx_failures.saturating_add(1);
         }
 
@@ -377,9 +413,10 @@ impl ReliableLink {
         Ok(())
     }
 
-    pub fn poll<F>(&mut self, now_us: u64, transmit: &mut F)
+    pub fn poll<F, R>(&mut self, now_us: u64, transmit: &mut F)
     where
-        F: FnMut(NodeId, &[u8]) -> bool,
+        F: FnMut(NodeId, &[u8]) -> R,
+        R: IntoTransmitOutcome,
     {
         let due: Vec<(NodeId, u32)> = self
             .send_peers
@@ -415,9 +452,10 @@ impl ReliableLink {
         }
     }
 
-    fn promote<F>(&mut self, destination: NodeId, now_us: u64, transmit: &mut F)
+    fn promote<F, R>(&mut self, destination: NodeId, now_us: u64, transmit: &mut F)
     where
-        F: FnMut(NodeId, &[u8]) -> bool,
+        F: FnMut(NodeId, &[u8]) -> R,
+        R: IntoTransmitOutcome,
     {
         let Some(peer) = self.send_peers.get_mut(&destination) else {
             return;
@@ -467,7 +505,7 @@ impl ReliableLink {
     }
 }
 
-fn attempt<F>(
+fn attempt<F, R>(
     retry: RetryConfig,
     stats: &mut LinkStats,
     destination: NodeId,
@@ -475,7 +513,8 @@ fn attempt<F>(
     now_us: u64,
     transmit: &mut F,
 ) where
-    F: FnMut(NodeId, &[u8]) -> bool,
+    F: FnMut(NodeId, &[u8]) -> R,
+    R: IntoTransmitOutcome,
 {
     let PendingState::Active {
         phase,
@@ -489,9 +528,11 @@ fn attempt<F>(
         stats.retries = stats.retries.saturating_add(1);
     }
     stats.data_tx = stats.data_tx.saturating_add(1);
-    if !transmit(destination, &pending.encoded) {
+    let outcome = transmit(destination, &pending.encoded).into_transmit_outcome();
+    if !outcome.accepted {
         stats.local_tx_failures = stats.local_tx_failures.saturating_add(1);
     }
+    let completed_us = now_us.saturating_add(outcome.duration_us);
     let total_attempts = total_attempts.saturating_add(1);
     pending.state = match phase {
         RetryPhase::Fast { attempts } => {
@@ -501,13 +542,13 @@ fn attempt<F>(
                 PendingState::Active {
                     phase: RetryPhase::Custody { cycle: 0 },
                     total_attempts,
-                    next_attempt_us: now_us.saturating_add(retry.custody_delay_us(0)),
+                    next_attempt_us: completed_us.saturating_add(retry.custody_delay_us(0)),
                 }
             } else {
                 PendingState::Active {
                     phase: RetryPhase::Fast { attempts },
                     total_attempts,
-                    next_attempt_us: now_us.saturating_add(retry.retry_delay_us(attempts)),
+                    next_attempt_us: completed_us.saturating_add(retry.retry_delay_us(attempts)),
                 }
             }
         }
@@ -517,7 +558,7 @@ fn attempt<F>(
             PendingState::Active {
                 phase: RetryPhase::Custody { cycle },
                 total_attempts,
-                next_attempt_us: now_us.saturating_add(retry.custody_delay_us(cycle)),
+                next_attempt_us: completed_us.saturating_add(retry.custody_delay_us(cycle)),
             }
         }
     };
@@ -525,7 +566,7 @@ fn attempt<F>(
 
 #[cfg(test)]
 mod tests {
-    use super::{PendingState, ReliableLink, RetryConfig, RetryMethod};
+    use super::{PendingState, ReliableLink, RetryConfig, RetryMethod, TransmitOutcome};
     use crate::frame::{Frame, FrameType};
 
     fn ack(source: u16, destination: u16, sequence: u32) -> Vec<u8> {
@@ -629,6 +670,26 @@ mod tests {
         link.set_retry_config(retry).unwrap();
         link.poll(1_300, &mut |_, _| true);
         assert_eq!(link.next_wakeup_us(), Some(1_700));
+    }
+
+    #[test]
+    fn ack_timeout_starts_after_transmission_completion() {
+        let retry = RetryConfig {
+            ack_timeout_us: 250_000,
+            maximum_backoff_us: 1_000_000,
+            fast_attempts: 2,
+            ..RetryConfig::default()
+        };
+        let mut link = ReliableLink::new(1, retry).unwrap();
+        link.send(2, vec![1; 64], 10_000, &mut |_, _| {
+            TransmitOutcome::new(true, 390_144)
+        })
+        .unwrap();
+        assert_eq!(link.next_wakeup_us(), Some(650_144));
+        link.poll(650_143, &mut |_, _| TransmitOutcome::new(true, 390_144));
+        assert_eq!(link.stats().data_tx, 1);
+        link.poll(650_144, &mut |_, _| TransmitOutcome::new(true, 390_144));
+        assert_eq!(link.stats().data_tx, 2);
     }
 
     #[test]

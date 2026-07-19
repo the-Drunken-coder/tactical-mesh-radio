@@ -29,6 +29,8 @@ The first real protocol slice is reliable one-hop delivery:
 - one fast retry cycle followed by retained custody retries with exponential
   backoff capped at 60 seconds
 - fixed, linear, or exponential retry timing
+- ACK timeouts start after the platform-reported transmission duration, so a
+  long frame cannot retry while its first transmission is still on air
 - counters for every attempt, ACK, retry, duplicate, delivery, malformed frame,
   custody hold, and local radio failure
 

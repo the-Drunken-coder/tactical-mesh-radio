@@ -161,18 +161,28 @@ int configure_radio(const RadioConfiguration& candidate) {
     return RADIOLIB_ERR_INVALID_FREQUENCY;
   const RadioConfiguration previous = active_config;
   const bool previous_ready = radio_ready;
+  const bool previous_receive_enabled = receive_enabled;
   receive_enabled = false;
   received_flag = false;
   radio_ready = false;
-  const int state = apply_configuration(candidate);
+  int state = apply_configuration(candidate);
+  if (state == RADIOLIB_ERR_NONE && previous_receive_enabled)
+    state = radio.startReceive();
   if (state == RADIOLIB_ERR_NONE) {
     active_config = candidate;
     radio_ready = true;
+    receive_enabled = previous_receive_enabled;
     return state;
   }
-  if (previous_ready && apply_configuration(previous) == RADIOLIB_ERR_NONE) {
-    active_config = previous;
-    radio_ready = true;
+  if (previous_ready) {
+    int restore_state = apply_configuration(previous);
+    if (restore_state == RADIOLIB_ERR_NONE && previous_receive_enabled)
+      restore_state = radio.startReceive();
+    if (restore_state == RADIOLIB_ERR_NONE) {
+      active_config = previous;
+      radio_ready = true;
+      receive_enabled = previous_receive_enabled;
+    }
   }
   return state;
 }

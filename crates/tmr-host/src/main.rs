@@ -5,8 +5,8 @@ use std::process::ExitCode;
 use std::str::FromStr;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
-use tmr_core::reliable_link::{ReliableLink, RetryConfig, RetryMethod};
-use tmr_host::{Modem, RadioConfig};
+use tmr_core::reliable_link::{ReliableLink, RetryConfig, RetryMethod, TransmitOutcome};
+use tmr_host::{Modem, ModemError, RadioConfig};
 
 struct Options {
     port_a: String,
@@ -46,16 +46,41 @@ fn modem_contract_checks(
 ) -> Result<(u128, bool, bool, bool), Box<dyn Error>> {
     let valid = context(a.get_info(), "read initial modem info")?.config;
     let invalid = RadioConfig {
-        frequency_hz: 1,
+        spreading_factor: 0,
         ..valid
     };
+    context(a.set_receive(true), "enable receive before rollback probe")?;
+    context(
+        b.set_receive(false),
+        "disable peer receive for rollback probe",
+    )?;
     if !matches!(a.configure(invalid), Err(tmr_host::ModemError::Radio(_))) {
         return Err("invalid configuration was not rejected".into());
     }
-    let configuration_rollback =
-        context(a.get_info(), "read rolled-back modem info")?.config == valid;
+    let rollback_probe = b"config-rollback-rx";
+    context(
+        b.transmit_now(rollback_probe),
+        "transmit configuration rollback probe",
+    )?;
+    let rollback_restored_receive = a
+        .received_frame_exact(rollback_probe, Duration::from_secs(2))
+        .is_ok();
+    context(
+        a.configure(valid),
+        "reapply valid configuration while receiving",
+    )?;
+    let success_probe = b"config-success-rx";
+    context(
+        b.transmit_now(success_probe),
+        "transmit successful configuration receive probe",
+    )?;
+    let configuration_rollback = context(a.get_info(), "read rolled-back modem info")?.config
+        == valid
+        && rollback_restored_receive
+        && a.received_frame_exact(success_probe, Duration::from_secs(2))
+            .is_ok();
     if !configuration_rollback {
-        return Err("invalid configuration changed reported modem state".into());
+        return Err("invalid configuration did not restore configuration and receive mode".into());
     }
 
     context(a.set_receive(false), "disable receive for phantom probe")?;
@@ -143,11 +168,28 @@ fn retry_config(method: RetryMethod) -> RetryConfig {
     }
 }
 
-fn send_collected(modem: &mut Modem, frames: Vec<Vec<u8>>) -> Result<(), Box<dyn Error>> {
-    for frame in frames {
-        modem.transmit_now(&frame)?;
+fn link_transmit(
+    modem: &mut Modem,
+    bytes: &[u8],
+    failure: &mut Option<ModemError>,
+) -> TransmitOutcome {
+    match modem.transmit_now(bytes) {
+        Ok(result) => TransmitOutcome::new(
+            true,
+            result.finished_at_us.saturating_sub(result.called_at_us),
+        ),
+        Err(error) => {
+            *failure = Some(error);
+            TransmitOutcome::new(false, 0)
+        }
     }
-    Ok(())
+}
+
+fn check_link_transmit(failure: Option<ModemError>) -> Result<(), Box<dyn Error>> {
+    match failure {
+        Some(error) => Err(error.into()),
+        None => Ok(()),
+    }
 }
 
 fn normal_exchange(
@@ -159,33 +201,29 @@ fn normal_exchange(
 ) -> Result<(), Box<dyn Error>> {
     let mut sender = ReliableLink::new(sender_id, retry_config(method))?;
     let mut receiver = ReliableLink::new(receiver_id, retry_config(method))?;
-    let mut outgoing = Vec::new();
+    let mut expected_data = None;
+    let mut transmit_failure = None;
     sender.send(receiver_id, b"rust-normal".to_vec(), 0, &mut |_, bytes| {
-        outgoing.push(bytes.to_vec());
-        true
+        expected_data = Some(bytes.to_vec());
+        link_transmit(sender_modem, bytes, &mut transmit_failure)
     })?;
-    let expected_data = outgoing
-        .first()
-        .ok_or("normal data was not emitted")?
-        .clone();
-    send_collected(sender_modem, outgoing)?;
+    check_link_transmit(transmit_failure)?;
+    let expected_data = expected_data.ok_or("normal data was not emitted")?;
     let received = receiver_modem.received_frame_exact(&expected_data, Duration::from_secs(2))?;
-    let mut acknowledgements = Vec::new();
+    let mut expected_ack = None;
+    let mut transmit_failure = None;
     let mut deliveries = 0;
     receiver.receive(
         &received.bytes,
         0,
         &mut |_, bytes| {
-            acknowledgements.push(bytes.to_vec());
-            true
+            expected_ack = Some(bytes.to_vec());
+            link_transmit(receiver_modem, bytes, &mut transmit_failure)
         },
         &mut |_, _, _| deliveries += 1,
     )?;
-    let expected_ack = acknowledgements
-        .first()
-        .ok_or("normal ACK was not emitted")?
-        .clone();
-    send_collected(receiver_modem, acknowledgements)?;
+    check_link_transmit(transmit_failure)?;
+    let expected_ack = expected_ack.ok_or("normal ACK was not emitted")?;
     let ack = sender_modem.received_frame_exact(&expected_ack, Duration::from_secs(2))?;
     sender.receive(&ack.bytes, 0, &mut |_, _| true, &mut |_, _, _| {})?;
     if deliveries != 1 || sender.pending_count() != 0 {
@@ -206,54 +244,46 @@ fn lost_ack_case(
     let retry = retry_config(method);
     let mut sender = ReliableLink::new(1, retry)?;
     let mut receiver = ReliableLink::new(2, retry)?;
-    let mut outgoing = Vec::new();
+    let mut expected_data = None;
+    let mut transmit_failure = None;
     sender.send(2, b"rust-lost-ack".to_vec(), 0, &mut |_, bytes| {
-        outgoing.push(bytes.to_vec());
-        true
+        expected_data = Some(bytes.to_vec());
+        link_transmit(a, bytes, &mut transmit_failure)
     })?;
-    let expected_data = outgoing
-        .first()
-        .ok_or("lost-ACK data was not emitted")?
-        .clone();
-    send_collected(a, outgoing)?;
+    check_link_transmit(transmit_failure)?;
+    let expected_data = expected_data.ok_or("lost-ACK data was not emitted")?;
     let first = b.received_frame_exact(&expected_data, Duration::from_secs(2))?;
     receiver.receive(&first.bytes, 0, &mut |_, _| true, &mut |_, _, _| {})?;
 
-    sleep(Duration::from_micros(retry.ack_timeout_us));
-    let mut retry_frames = Vec::new();
-    sender.poll(retry.ack_timeout_us, &mut |_, bytes| {
-        retry_frames.push(bytes.to_vec());
-        true
+    let retry_at = sender
+        .next_wakeup_us()
+        .ok_or("lost-ACK retry was not scheduled")?;
+    sleep(Duration::from_micros(retry_at));
+    let mut expected_retry = None;
+    let mut transmit_failure = None;
+    sender.poll(retry_at, &mut |_, bytes| {
+        expected_retry = Some(bytes.to_vec());
+        link_transmit(a, bytes, &mut transmit_failure)
     });
-    let expected_retry = retry_frames
-        .first()
-        .ok_or("lost-ACK retry was not emitted")?
-        .clone();
-    send_collected(a, retry_frames)?;
+    check_link_transmit(transmit_failure)?;
+    let expected_retry = expected_retry.ok_or("lost-ACK retry was not emitted")?;
     let duplicate = b.received_frame_exact(&expected_retry, Duration::from_secs(2))?;
-    let mut acknowledgements = Vec::new();
+    let mut expected_ack = None;
+    let mut transmit_failure = None;
     let mut duplicate_deliveries = 0;
     receiver.receive(
         &duplicate.bytes,
-        retry.ack_timeout_us,
+        retry_at,
         &mut |_, bytes| {
-            acknowledgements.push(bytes.to_vec());
-            true
+            expected_ack = Some(bytes.to_vec());
+            link_transmit(b, bytes, &mut transmit_failure)
         },
         &mut |_, _, _| duplicate_deliveries += 1,
     )?;
-    let expected_ack = acknowledgements
-        .first()
-        .ok_or("lost-ACK recovery ACK was not emitted")?
-        .clone();
-    send_collected(b, acknowledgements)?;
+    check_link_transmit(transmit_failure)?;
+    let expected_ack = expected_ack.ok_or("lost-ACK recovery ACK was not emitted")?;
     let ack = a.received_frame_exact(&expected_ack, Duration::from_secs(2))?;
-    sender.receive(
-        &ack.bytes,
-        retry.ack_timeout_us,
-        &mut |_, _| true,
-        &mut |_, _, _| {},
-    )?;
+    sender.receive(&ack.bytes, retry_at, &mut |_, _| true, &mut |_, _, _| {})?;
     if duplicate_deliveries != 0 || receiver.stats().delivered != 1 || sender.pending_count() != 0 {
         return Err("lost ACK recovery failed".into());
     }
@@ -270,12 +300,11 @@ fn partition_case(
     let mut receiver = ReliableLink::new(2, retry)?;
     b.set_receive(false)?;
     let started = Instant::now();
-    let mut outgoing = Vec::new();
+    let mut transmit_failure = None;
     sender.send(2, b"rust-partition".to_vec(), 0, &mut |_, bytes| {
-        outgoing.push(bytes.to_vec());
-        true
+        link_transmit(a, bytes, &mut transmit_failure)
     })?;
-    send_collected(a, outgoing)?;
+    check_link_transmit(transmit_failure)?;
     let heal_at = Duration::from_secs(1);
     let experiment_deadline = Duration::from_secs(15);
     let mut healed = false;
@@ -298,32 +327,31 @@ fn partition_case(
             sleep(wake_duration);
         }
         let now_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
-        let mut frames = Vec::new();
+        let mut expected = None;
+        let mut transmit_failure = None;
         sender.poll(now_us, &mut |_, bytes| {
-            frames.push(bytes.to_vec());
-            true
+            expected = Some(bytes.to_vec());
+            link_transmit(a, bytes, &mut transmit_failure)
         });
-        let expected = frames.first().cloned();
-        send_collected(a, frames)?;
+        check_link_transmit(transmit_failure)?;
         if healed {
             if let Some(expected) = expected {
                 match b.received_frame_exact(&expected, Duration::from_millis(200)) {
                     Ok(received) => {
-                        let mut acknowledgements = Vec::new();
+                        let mut expected_ack = None;
+                        let mut transmit_failure = None;
                         receiver.receive(
                             &received.bytes,
                             now_us,
                             &mut |_, bytes| {
-                                acknowledgements.push(bytes.to_vec());
-                                true
+                                expected_ack = Some(bytes.to_vec());
+                                link_transmit(b, bytes, &mut transmit_failure)
                             },
                             &mut |_, _, _| {},
                         )?;
-                        let expected_ack = acknowledgements
-                            .first()
-                            .ok_or("partition recovery ACK was not emitted")?
-                            .clone();
-                        send_collected(b, acknowledgements)?;
+                        check_link_transmit(transmit_failure)?;
+                        let expected_ack =
+                            expected_ack.ok_or("partition recovery ACK was not emitted")?;
                         let ack = a.received_frame_exact(&expected_ack, Duration::from_secs(2))?;
                         sender.receive(&ack.bytes, now_us, &mut |_, _| true, &mut |_, _, _| {})?;
                         break;

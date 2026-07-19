@@ -4,7 +4,7 @@ use std::error::Error;
 use std::fmt::{Display, Formatter};
 use tmr_core::NodeId;
 use tmr_core::airtime::{LoraModemConfig, lora_airtime_us};
-use tmr_core::reliable_link::{LinkError, ReliableLink, RetryConfig, RetryMethod};
+use tmr_core::reliable_link::{LinkError, ReliableLink, RetryConfig, RetryMethod, TransmitOutcome};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LinkConfig {
@@ -379,13 +379,17 @@ impl Lab {
 
     pub fn send(&mut self, from: NodeId, to: NodeId, payload: Vec<u8>) -> Result<u32, LinkError> {
         let mut transmissions = Vec::new();
+        let modem = self.modem;
         let sequence = self
             .nodes
             .get_mut(&from)
             .ok_or(LinkError::InvalidNode)?
             .send(to, payload, self.now_us, &mut |destination, bytes| {
                 transmissions.push((destination, bytes.to_vec()));
-                true
+                TransmitOutcome::new(
+                    true,
+                    lora_airtime_us(modem, bytes.len()).expect("valid frame size"),
+                )
             })?;
         self.schedule_transmissions(from, transmissions);
         self.arm(from);
@@ -420,11 +424,15 @@ impl Lab {
                         continue;
                     }
                     let mut transmissions = Vec::new();
+                    let modem = self.modem;
                     self.nodes.get_mut(&node).expect("known node").poll(
                         self.now_us,
                         &mut |destination, bytes| {
                             transmissions.push((destination, bytes.to_vec()));
-                            true
+                            TransmitOutcome::new(
+                                true,
+                                lora_airtime_us(modem, bytes.len()).expect("valid frame size"),
+                            )
                         },
                     );
                     self.schedule_transmissions(node, transmissions);
@@ -458,12 +466,16 @@ impl Lab {
                     let bytes = received.bytes.clone();
                     let mut transmissions = Vec::new();
                     let mut deliveries = Vec::new();
+                    let modem = self.modem;
                     self.nodes.get_mut(&node).expect("known node").receive(
                         &bytes,
                         self.now_us,
                         &mut |destination, frame| {
                             transmissions.push((destination, frame.to_vec()));
-                            true
+                            TransmitOutcome::new(
+                                true,
+                                lora_airtime_us(modem, frame.len()).expect("valid frame size"),
+                            )
                         },
                         &mut |source, sequence, payload| {
                             deliveries.push((source, sequence, payload.to_vec()));
@@ -586,6 +598,29 @@ mod tests {
         assert_eq!(result.duplicates, 1);
         assert!(result.custody_holds >= 1);
         assert!(result.airtime_us > 0);
+    }
+
+    #[test]
+    fn long_frame_does_not_retry_before_its_ack_can_arrive() {
+        let retry = RetryConfig {
+            ack_timeout_us: 20_000,
+            maximum_backoff_us: 100_000,
+            fast_attempts: 2,
+            ..RetryConfig::default()
+        };
+        let mut lab = Lab::new(retry).unwrap();
+        lab.set_link(1, 2, link(-70));
+        lab.set_link(2, 1, link(-70));
+        lab.send(1, 2, vec![1; 239]).unwrap();
+        lab.run(RunLimits {
+            deadline_us: 200_000,
+            max_events: 100,
+        })
+        .unwrap();
+        let result = lab.result(RetryMethod::Fixed, 0, 0);
+        assert_eq!(result.delivered, 1);
+        assert_eq!(result.data_attempts, 1);
+        assert_eq!(result.collisions, 0);
     }
 
     #[test]
