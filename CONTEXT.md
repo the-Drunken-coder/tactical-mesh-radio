@@ -73,7 +73,7 @@ audio, or video.
 | MAC | Scheduled TDMA, GPS/PPS-disciplined, chrony fallback | Slot map owned by our code. Guard times sized for GPS timing error + clock drift. LBT check before slot TX as ISM courtesy. |
 | Routing | Gradient uplink / source-routed downlink | Neighbor discovery via periodic one-hop beacons carrying link-quality metrics. Route staleness bounded; repair triggered by ACK failure and beacon loss. |
 | Transport | Per-hop ARQ + end-to-end custody transfer | Sequence-window replay protection. Delivery state machine survives partition. |
-| Security | **HMAC authentication over plaintext frames.** No encryption. | Signed commands, replay protection via sequence window. Legal under amateur rules (authentication obscures nothing; encryption is prohibited). |
+| Security | **HMAC authentication over plaintext frames.** No encryption. | Signed commands and replay protection via sequence window. This is the current engineering assumption pending regulatory review, not legal guidance. |
 | Identity | Callsign station-ID field in beacon frame, ≥ once per 10 min | Protocol feature, not a bolt-on. |
 | Payloads | CBOR-encode, zstd-compress JSON **before** it touches the air | JSON compresses 3–5×; a 10 KB document should cross the mesh in 2–6 s. Never transmit raw JSON. |
 | Gateway | Mesh ⇄ IP bridge over WiFi to central system | Multiple gateways allowed; no master election needed (gradient handles multiple sinks naturally). |
@@ -181,14 +181,20 @@ cosmetic churn.
 
 ## 7. Regulatory context
 
+The statements in this section are provisional engineering assumptions pending
+operator review against current rules. They are not legal advice.
+
 - Operator license: amateur (Technician) — **in progress**. Until granted:
   915 MHz under FCC Part 15 only (fine at bench power levels), and **no meaningful
   433 MHz transmission** (Part 15 allows nothing useful there).
-- Once licensed: 902–928 MHz (33 cm) and 420–450 MHz (70 cm) under the callsign —
-  power ceiling effectively lifts (antenna gain becomes free; external PA legal).
-- Amateur rules shape the protocol: **station ID** (callsign field, ≤10 min interval,
-  both bands), **no content encryption**, **authentication (HMAC) explicitly fine**.
-  Build a config flag: `regulatory_mode = part15 | amateur`.
+- Once licensed, the working design assumes amateur operation may use 902–928 MHz
+  and 420–450 MHz under the granted callsign, subject to confirmation of current
+  frequency, power, identification, and equipment requirements.
+- The protocol currently assumes plaintext content, a station-ID field, and HMAC
+  authentication. Validate the exact identification interval and the treatment of
+  authentication and encryption before licensed field operation. Build a config
+  flag: `regulatory_mode = part15 | amateur`, defaulting to `part15` until a callsign
+  is recorded.
 - 902–928 in a city is a shared, noisy band (LoRaWAN, meters, ISM chatter). LBT
   courtesy check before slot TX; expect a noise floor above thermal in surveys.
 

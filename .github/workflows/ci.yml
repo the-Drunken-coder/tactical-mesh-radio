@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy,rustfmt
@@ -18,3 +20,18 @@ jobs:
         run: cargo test --workspace
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Native modem clock test
+        run: >-
+          c++ -std=c++17 -Itargets/esp32/modem/include
+          targets/esp32/modem/test/native/test_monotonic_clock.cpp
+          -o /tmp/tmr-test-monotonic-clock && /tmp/tmr-test-monotonic-clock
+
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.87.0
+      - name: Test declared MSRV
+        run: cargo test --workspace

@@ -20,10 +20,14 @@ only after evidence supports it. Until then, the default is merely a baseline.
 The first real protocol slice is reliable one-hop delivery:
 
 - versioned unicast data and ACK frames
-- one sequence number space per sender
+- one sequence number space per sender-destination pair
 - a 64-frame duplicate window per neighbor
+- a 63-frame selective-repeat send window per destination; later accepted
+  messages remain queued in custody until the oldest unacknowledged sequence
+  advances
 - per-hop ACK removal from sender custody
-- fast retry cycles followed by retained custody retries
+- one fast retry cycle followed by retained custody retries with exponential
+  backoff capped at 60 seconds
 - fixed, linear, or exponential retry timing
 - counters for every attempt, ACK, retry, duplicate, delivery, malformed frame,
   custody hold, and local radio failure
@@ -57,6 +61,16 @@ link for 1.5 seconds and drops the first ACK. Useful controls are:
 
 Protocol regressions belong beside the Rust code as deterministic unit tests.
 The simulator CLI is for comparing ideas, not replacing assertions.
+Every simulator run also has an explicit simulated-time deadline and event
+budget, so a permanent partition returns a visible limit error instead of
+spinning indefinitely.
+
+The virtual PHY is one deterministic shared channel. Directed links still
+describe asymmetric received power, delay, and scripted loss, while the
+channel adds half-duplex radios, overlap collisions, capture threshold, and
+occupied-airtime accounting. A transmission is audible at every node with an
+available directed link from its sender, even when that node is not the frame's
+logical destination.
 
 ## Two-radio experiment loop
 

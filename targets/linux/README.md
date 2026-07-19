@@ -7,4 +7,6 @@ Keep GPIO numbering, SPI devices, IRQ capture, clock integration, and process
 lifecycle here. The safe protocol core remains in `crates/tmr-core`; only the
 narrow radio interface knows about Linux SPI/GPIO.
 
-No Pi model or HAT is assumed yet.
+The Waveshare SX1262 LoRaWAN/GNSS HAT is selected for the deferred bench tier,
+but no Pi-model- or HAT-specific implementation is assumed until the owned Pis
+and purchased HAT revisions are inventoried.

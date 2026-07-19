@@ -34,7 +34,12 @@ transmit. It never interprets the bytes carried over RF.
 
 ## Simulator rule
 
-Every protocol behavior must be expressible as a deterministic scenario with a recorded seed, topology, link properties, and expected result. The initial virtual PHY deliberately models directed links so asymmetry is natural. Scheduled topology changes model mobility and partitions without wall-clock sleeps.
+Every protocol behavior must be expressible as a deterministic scenario with a
+recorded seed, topology, link properties, and expected result. Directed link
+properties make asymmetry natural, while one shared virtual channel models
+half-duplex operation, overlap collisions, capture, and aggregate channel
+occupancy. Scheduled topology changes model mobility and partitions without
+wall-clock sleeps. Every run has explicit simulated-time and event limits.
 
 ## Radio rule
 
