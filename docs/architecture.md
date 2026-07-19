@@ -41,6 +41,17 @@ half-duplex operation, overlap collisions, capture, and aggregate channel
 occupancy. Scheduled topology changes model mobility and partitions without
 wall-clock sleeps. Every run has explicit simulated-time and event limits.
 
+## Reliable-delivery tradeoff
+
+Per-destination sequencing and the 63-frame selective-repeat span protect an
+old custody frame from falling behind the receiver's duplicate window. The
+intentional cost is head-of-line blocking: if the oldest frame to one peer
+remains unacknowledged, only the next 62 sequences may be transmitted and all
+later accepted traffic to that peer stays queued in custody. Per-peer isolation
+contains the stall, but multi-hop custody and scheduling must treat it as an
+expected consequence of ordered eventual delivery rather than a mysterious
+link failure.
+
 ## Radio rule
 
 Only one-hop neighbor beacons use broadcast. Payload frames are unicast. Discovery, repair, testing convenience, and bootstrapping are not exceptions.
