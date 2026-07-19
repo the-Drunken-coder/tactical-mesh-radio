@@ -43,7 +43,7 @@ fn run() -> Result<bool, String> {
         .map_err(|error| error.to_string())?;
     let passed = result.delivered == 1;
     println!(
-        "{{\"result\":\"{}\",\"method\":\"{}\",\"partition_ms\":{},\"drop_first_acks\":{},\"delivered_at_us\":{},\"data_attempts\":{},\"retries\":{},\"custody_holds\":{},\"duplicates\":{},\"airtime_us\":{}}}",
+        "{{\"result\":\"{}\",\"method\":\"{}\",\"partition_ms\":{},\"drop_first_acks\":{},\"delivered_at_us\":{},\"data_attempts\":{},\"retries\":{},\"custody_holds\":{},\"duplicates\":{},\"airtime_us\":{},\"channel_airtime_us\":{},\"collisions\":{},\"captures\":{},\"half_duplex_drops\":{}}}",
         if passed { "delivered" } else { "failed" },
         result.method.as_str(),
         result.partition_ms,
@@ -54,6 +54,10 @@ fn run() -> Result<bool, String> {
         result.custody_holds,
         result.duplicates,
         result.airtime_us,
+        result.channel_airtime_us,
+        result.collisions,
+        result.captures,
+        result.half_duplex_drops,
     );
     Ok(passed)
 }

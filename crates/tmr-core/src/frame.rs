@@ -1,4 +1,4 @@
-use crate::{BROADCAST_NODE, NodeId};
+use crate::{NodeId, valid_unicast};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
@@ -43,10 +43,6 @@ impl Display for FrameError {
 }
 
 impl Error for FrameError {}
-
-fn valid_unicast(node: NodeId) -> bool {
-    node != 0 && node != BROADCAST_NODE
-}
 
 impl Frame {
     pub fn encode(&self) -> Result<Vec<u8>, FrameError> {
