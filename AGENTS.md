@@ -9,6 +9,7 @@ Read `CONTEXT.md` before making design or protocol changes. It is the project au
 - Never introduce flooding, even as a temporary discovery mechanism.
 - Add deterministic simulator coverage with every protocol behavior.
 - Treat airtime as a measured budget, not an estimate hidden in a driver.
+- When pruning simulator PHY history, retain maximum link delay plus maximum frame airtime; delay alone can discard a still-overlapping reception.
 - Do not reflash or transmit from attached radios without an explicit, reversible test plan.
 - Keep Part 15 as the default regulatory mode until the operator records a granted callsign.
 

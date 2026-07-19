@@ -2,9 +2,13 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
-use tmr_core::NodeId;
 use tmr_core::airtime::{LoraModemConfig, lora_airtime_us};
+use tmr_core::frame::{Frame, FrameType, MAX_RADIO_FRAME_BYTES};
+use tmr_core::neighbor::{
+    DiscoveryConfig, DiscoveryError, DiscoveryStats, LinkMetrics, NeighborDiscovery, NeighborEntry,
+};
 use tmr_core::reliable_link::{LinkError, ReliableLink, RetryConfig, RetryMethod, TransmitOutcome};
+use tmr_core::{BROADCAST_NODE, NodeId};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LinkConfig {
@@ -13,6 +17,7 @@ pub struct LinkConfig {
     pub drop_every: u32,
     pub drop_first: u32,
     pub received_power_dbm: i16,
+    pub snr_centi_db: i16,
 }
 
 impl Default for LinkConfig {
@@ -23,6 +28,7 @@ impl Default for LinkConfig {
             drop_every: 0,
             drop_first: 0,
             received_power_dbm: -80,
+            snr_centi_db: 0,
         }
     }
 }
@@ -64,6 +70,7 @@ struct Reception {
     start_us: u64,
     end_us: u64,
     received_power_dbm: i16,
+    snr_centi_db: i16,
     decodable: bool,
     bytes: Vec<u8>,
 }
@@ -75,11 +82,20 @@ struct Transmission {
     end_us: u64,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 enum Event {
-    Heal { from: NodeId, to: NodeId },
-    Poll { node: NodeId, generation: u64 },
-    ReceiveComplete { reception: u64 },
+    SetLink {
+        from: NodeId,
+        to: NodeId,
+        available: bool,
+    },
+    Poll {
+        node: NodeId,
+        generation: u64,
+    },
+    ReceiveComplete {
+        reception: u64,
+    },
 }
 
 #[derive(Debug)]
@@ -118,6 +134,8 @@ pub struct RunLimits {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SimulationError {
     Link(LinkError),
+    Discovery(DiscoveryError),
+    ScenarioFailed(&'static str),
     TimeLimit { next_event_us: u64 },
     EventLimit { processed: u64 },
 }
@@ -134,6 +152,40 @@ impl From<LinkError> for SimulationError {
     fn from(error: LinkError) -> Self {
         Self::Link(error)
     }
+}
+
+impl From<DiscoveryError> for SimulationError {
+    fn from(error: DiscoveryError) -> Self {
+        Self::Discovery(error)
+    }
+}
+
+struct SimNode {
+    link: ReliableLink,
+    discovery: Option<NeighborDiscovery>,
+}
+
+impl SimNode {
+    fn next_wakeup_us(&self) -> Option<u64> {
+        match (
+            self.link.next_wakeup_us(),
+            self.discovery
+                .as_ref()
+                .map(NeighborDiscovery::next_wakeup_us),
+        ) {
+            (Some(link), Some(discovery)) => Some(link.min(discovery)),
+            (Some(link), None) => Some(link),
+            (None, Some(discovery)) => Some(discovery),
+            (None, None) => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HistoryStats {
+    pub live_transmissions: usize,
+    pub live_receptions: usize,
+    pub maximum_live_records: usize,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -154,12 +206,24 @@ pub struct LabResult {
     pub half_duplex_drops: u64,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct NeighborLabResult {
+    pub converged_at_us: u64,
+    pub expired_at_us: u64,
+    pub rediscovered_at_us: u64,
+    pub beacon_tx: u64,
+    pub beacon_rx: u64,
+    pub airtime_us: u64,
+    pub channel_airtime_us: u64,
+    pub maximum_live_history: usize,
+}
+
 pub struct Lab {
     now_us: u64,
     next_order: u64,
     next_reception: u64,
     queue: BinaryHeap<Scheduled>,
-    nodes: BTreeMap<NodeId, ReliableLink>,
+    nodes: BTreeMap<NodeId, SimNode>,
     generations: BTreeMap<NodeId, u64>,
     links: BTreeMap<(NodeId, NodeId), LinkState>,
     channel: ChannelConfig,
@@ -167,7 +231,9 @@ pub struct Lab {
     phy_stats: PhyStats,
     transmissions: Vec<Transmission>,
     receptions: BTreeMap<u64, Reception>,
-    channel_intervals: Vec<(u64, u64)>,
+    closed_channel_airtime_us: u64,
+    channel_tail: Option<(u64, u64)>,
+    maximum_live_history: usize,
     deliveries: u64,
     delivered_at_us: u64,
 }
@@ -187,7 +253,9 @@ impl Lab {
             phy_stats: PhyStats::default(),
             transmissions: Vec::new(),
             receptions: BTreeMap::new(),
-            channel_intervals: Vec::new(),
+            closed_channel_airtime_us: 0,
+            channel_tail: None,
+            maximum_live_history: 0,
             deliveries: 0,
             delivered_at_us: 0,
         };
@@ -200,9 +268,46 @@ impl Lab {
         if self.nodes.contains_key(&node) {
             return Err(LinkError::InvalidNode);
         }
-        self.nodes.insert(node, ReliableLink::new(node, retry)?);
+        self.nodes.insert(
+            node,
+            SimNode {
+                link: ReliableLink::new(node, retry)?,
+                discovery: None,
+            },
+        );
         self.generations.insert(node, 0);
         Ok(())
+    }
+
+    pub fn enable_discovery(
+        &mut self,
+        node: NodeId,
+        config: DiscoveryConfig,
+        first_beacon_us: u64,
+    ) -> Result<(), SimulationError> {
+        let sim_node = self.nodes.get_mut(&node).ok_or(LinkError::InvalidNode)?;
+        sim_node.discovery = Some(NeighborDiscovery::new(node, config, first_beacon_us)?);
+        self.arm(node);
+        Ok(())
+    }
+
+    pub fn neighbor(&self, node: NodeId, neighbor: NodeId) -> Option<&NeighborEntry> {
+        self.nodes.get(&node)?.discovery.as_ref()?.get(neighbor)
+    }
+
+    pub fn neighbor_count(&self, node: NodeId) -> usize {
+        self.nodes
+            .get(&node)
+            .and_then(|sim_node| sim_node.discovery.as_ref())
+            .map_or(0, |discovery| discovery.neighbors().count())
+    }
+
+    pub fn discovery_stats(&self, node: NodeId) -> Option<DiscoveryStats> {
+        self.nodes
+            .get(&node)?
+            .discovery
+            .as_ref()
+            .map(NeighborDiscovery::stats)
     }
 
     pub fn set_channel_config(&mut self, channel: ChannelConfig) {
@@ -223,6 +328,14 @@ impl Lab {
         self.phy_stats
     }
 
+    pub fn history_stats(&self) -> HistoryStats {
+        HistoryStats {
+            live_transmissions: self.transmissions.len(),
+            live_receptions: self.receptions.len(),
+            maximum_live_records: self.maximum_live_history,
+        }
+    }
+
     fn schedule(&mut self, at_us: u64, event: Event) {
         self.queue.push(Scheduled {
             at_us,
@@ -233,26 +346,49 @@ impl Lab {
     }
 
     fn record_channel_interval(&mut self, start_us: u64, end_us: u64) {
-        self.channel_intervals.push((start_us, end_us));
-        self.channel_intervals.sort_unstable();
-        let mut occupied = 0_u64;
-        let mut merged: Option<(u64, u64)> = None;
-        for &(start, end) in &self.channel_intervals {
-            merged = match merged {
-                None => Some((start, end)),
-                Some((merged_start, merged_end)) if start <= merged_end => {
-                    Some((merged_start, merged_end.max(end)))
-                }
-                Some((merged_start, merged_end)) => {
-                    occupied = occupied.saturating_add(merged_end.saturating_sub(merged_start));
-                    Some((start, end))
-                }
-            };
-        }
-        if let Some((start, end)) = merged {
-            occupied = occupied.saturating_add(end.saturating_sub(start));
-        }
-        self.phy_stats.channel_airtime_us = occupied;
+        self.channel_tail = match self.channel_tail {
+            None => Some((start_us, end_us)),
+            Some((tail_start, tail_end)) if start_us <= tail_end => {
+                Some((tail_start, tail_end.max(end_us)))
+            }
+            Some((tail_start, tail_end)) => {
+                self.closed_channel_airtime_us = self
+                    .closed_channel_airtime_us
+                    .saturating_add(tail_end.saturating_sub(tail_start));
+                Some((start_us, end_us))
+            }
+        };
+        let open_airtime = self
+            .channel_tail
+            .map_or(0, |(start, end)| end.saturating_sub(start));
+        self.phy_stats.channel_airtime_us =
+            self.closed_channel_airtime_us.saturating_add(open_airtime);
+    }
+
+    fn prune_history(&mut self) {
+        let maximum_link_delay_us = self
+            .links
+            .values()
+            .map(|link| link.config.delay_us)
+            .max()
+            .unwrap_or(0);
+        let maximum_airtime_us = lora_airtime_us(self.modem, MAX_RADIO_FRAME_BYTES)
+            .expect("maximum radio frame has valid airtime");
+        let cutoff = self
+            .now_us
+            .saturating_sub(maximum_link_delay_us.saturating_add(maximum_airtime_us));
+        self.transmissions
+            .retain(|transmission| transmission.end_us >= cutoff);
+        self.receptions
+            .retain(|_, reception| reception.end_us >= cutoff);
+    }
+
+    fn record_history_high_water(&mut self) {
+        self.maximum_live_history = self.maximum_live_history.max(
+            self.transmissions
+                .len()
+                .saturating_add(self.receptions.len()),
+        );
     }
 
     fn schedule_transmissions(&mut self, from: NodeId, transmissions: Vec<(NodeId, Vec<u8>)>) {
@@ -282,7 +418,7 @@ impl Lab {
                 if !link.config.available {
                     continue;
                 }
-                if receiver == logical_destination {
+                if receiver == logical_destination || logical_destination == BROADCAST_NODE {
                     logical_link_available = true;
                 }
                 link.attempts = link.attempts.saturating_add(1);
@@ -300,6 +436,7 @@ impl Lab {
                         start_us,
                         end_us,
                         received_power_dbm: link.config.received_power_dbm,
+                        snr_centi_db: link.config.snr_centi_db,
                         decodable: !patterned_drop && !initial_drop,
                         bytes: bytes.clone(),
                     },
@@ -309,6 +446,7 @@ impl Lab {
             if !logical_link_available {
                 self.phy_stats.dropped = self.phy_stats.dropped.saturating_add(1);
             }
+            self.record_history_high_water();
         }
     }
 
@@ -366,7 +504,7 @@ impl Lab {
         let generation = self.generations.entry(node).or_default();
         *generation = generation.saturating_add(1);
         let current = *generation;
-        if let Some(at_us) = self.nodes.get(&node).and_then(ReliableLink::next_wakeup_us) {
+        if let Some(at_us) = self.nodes.get(&node).and_then(SimNode::next_wakeup_us) {
             self.schedule(
                 at_us.max(self.now_us),
                 Event::Poll {
@@ -384,6 +522,7 @@ impl Lab {
             .nodes
             .get_mut(&from)
             .ok_or(LinkError::InvalidNode)?
+            .link
             .send(to, payload, self.now_us, &mut |destination, bytes| {
                 transmissions.push((destination, bytes.to_vec()));
                 TransmitOutcome::new(
@@ -397,7 +536,18 @@ impl Lab {
     }
 
     pub fn heal_at(&mut self, at_us: u64, from: NodeId, to: NodeId) {
-        self.schedule(at_us, Event::Heal { from, to });
+        self.set_link_available_at(at_us, from, to, true);
+    }
+
+    pub fn set_link_available_at(&mut self, at_us: u64, from: NodeId, to: NodeId, available: bool) {
+        self.schedule(
+            at_us,
+            Event::SetLink {
+                from,
+                to,
+                available,
+            },
+        );
     }
 
     pub fn run(&mut self, limits: RunLimits) -> Result<(), SimulationError> {
@@ -412,62 +562,106 @@ impl Lab {
                 });
             }
             processed = processed.saturating_add(1);
-            self.now_us = scheduled.at_us;
-            match scheduled.event {
-                Event::Heal { from, to } => {
-                    if let Some(link) = self.links.get_mut(&(from, to)) {
-                        link.config.available = true;
-                    }
+            self.process_event(scheduled.at_us, scheduled.event)?;
+        }
+        Ok(())
+    }
+
+    pub fn advance_to(&mut self, limits: RunLimits) -> Result<(), SimulationError> {
+        let mut processed = 0_u64;
+        while self
+            .queue
+            .peek()
+            .is_some_and(|scheduled| scheduled.at_us <= limits.deadline_us)
+        {
+            if processed >= limits.max_events {
+                return Err(SimulationError::EventLimit { processed });
+            }
+            let scheduled = self.queue.pop().expect("peeked event");
+            processed = processed.saturating_add(1);
+            self.process_event(scheduled.at_us, scheduled.event)?;
+        }
+        self.now_us = limits.deadline_us;
+        self.prune_history();
+        Ok(())
+    }
+
+    fn process_event(&mut self, at_us: u64, event: Event) -> Result<(), SimulationError> {
+        self.now_us = at_us;
+        self.prune_history();
+        match event {
+            Event::SetLink {
+                from,
+                to,
+                available,
+            } => {
+                if let Some(link) = self.links.get_mut(&(from, to)) {
+                    link.config.available = available;
                 }
-                Event::Poll { node, generation } => {
-                    if self.generations.get(&node).copied() != Some(generation) {
-                        continue;
-                    }
-                    let mut transmissions = Vec::new();
-                    let modem = self.modem;
-                    self.nodes.get_mut(&node).expect("known node").poll(
-                        self.now_us,
-                        &mut |destination, bytes| {
-                            transmissions.push((destination, bytes.to_vec()));
-                            TransmitOutcome::new(
-                                true,
-                                lora_airtime_us(modem, bytes.len()).expect("valid frame size"),
-                            )
-                        },
-                    );
-                    self.schedule_transmissions(node, transmissions);
-                    self.arm(node);
+            }
+            Event::Poll { node, generation } => {
+                if self.generations.get(&node).copied() != Some(generation) {
+                    return Ok(());
                 }
-                Event::ReceiveComplete { reception } => {
-                    let Some((delivered, interfered, half_duplex)) =
-                        self.reception_outcome(reception)
-                    else {
-                        continue;
-                    };
-                    if half_duplex {
-                        self.phy_stats.half_duplex_drops =
-                            self.phy_stats.half_duplex_drops.saturating_add(1);
-                        self.phy_stats.dropped = self.phy_stats.dropped.saturating_add(1);
-                        continue;
-                    }
-                    if !delivered {
-                        if interfered {
-                            self.phy_stats.collisions = self.phy_stats.collisions.saturating_add(1);
-                        }
-                        self.phy_stats.dropped = self.phy_stats.dropped.saturating_add(1);
-                        continue;
-                    }
+                let mut transmissions = Vec::new();
+                let modem = self.modem;
+                let sim_node = self.nodes.get_mut(&node).expect("known node");
+                sim_node.link.poll(self.now_us, &mut |destination, bytes| {
+                    transmissions.push((destination, bytes.to_vec()));
+                    TransmitOutcome::new(
+                        true,
+                        lora_airtime_us(modem, bytes.len()).expect("valid frame size"),
+                    )
+                });
+                if let Some(discovery) = &mut sim_node.discovery {
+                    discovery.poll(self.now_us, &mut |destination, bytes| {
+                        transmissions.push((destination, bytes.to_vec()));
+                    })?;
+                }
+                self.schedule_transmissions(node, transmissions);
+                self.arm(node);
+            }
+            Event::ReceiveComplete { reception } => {
+                let Some((delivered, interfered, half_duplex)) = self.reception_outcome(reception)
+                else {
+                    return Ok(());
+                };
+                if half_duplex {
+                    self.phy_stats.half_duplex_drops =
+                        self.phy_stats.half_duplex_drops.saturating_add(1);
+                    self.phy_stats.dropped = self.phy_stats.dropped.saturating_add(1);
+                    return Ok(());
+                }
+                if !delivered {
                     if interfered {
-                        self.phy_stats.captures = self.phy_stats.captures.saturating_add(1);
+                        self.phy_stats.collisions = self.phy_stats.collisions.saturating_add(1);
                     }
-                    self.phy_stats.delivered = self.phy_stats.delivered.saturating_add(1);
-                    let received = self.receptions.get(&reception).expect("known reception");
-                    let node = received.receiver;
-                    let bytes = received.bytes.clone();
-                    let mut transmissions = Vec::new();
-                    let mut deliveries = Vec::new();
-                    let modem = self.modem;
-                    self.nodes.get_mut(&node).expect("known node").receive(
+                    self.phy_stats.dropped = self.phy_stats.dropped.saturating_add(1);
+                    return Ok(());
+                }
+                if interfered {
+                    self.phy_stats.captures = self.phy_stats.captures.saturating_add(1);
+                }
+                self.phy_stats.delivered = self.phy_stats.delivered.saturating_add(1);
+                let received = self.receptions.get(&reception).expect("known reception");
+                let node = received.receiver;
+                let bytes = received.bytes.clone();
+                let metrics = LinkMetrics {
+                    rssi_centi_dbm: received.received_power_dbm.saturating_mul(100),
+                    snr_centi_db: received.snr_centi_db,
+                };
+                let is_beacon =
+                    Frame::decode(&bytes).is_ok_and(|frame| frame.frame_type == FrameType::Beacon);
+                let mut transmissions = Vec::new();
+                let mut deliveries = Vec::new();
+                let modem = self.modem;
+                let sim_node = self.nodes.get_mut(&node).expect("known node");
+                if is_beacon {
+                    if let Some(discovery) = &mut sim_node.discovery {
+                        let _ = discovery.observe(&bytes, self.now_us, metrics);
+                    }
+                } else {
+                    sim_node.link.receive(
                         &bytes,
                         self.now_us,
                         &mut |destination, frame| {
@@ -481,13 +675,13 @@ impl Lab {
                             deliveries.push((source, sequence, payload.to_vec()));
                         },
                     )?;
-                    self.schedule_transmissions(node, transmissions);
-                    if !deliveries.is_empty() {
-                        self.deliveries = self.deliveries.saturating_add(deliveries.len() as u64);
-                        self.delivered_at_us = self.now_us;
-                    }
-                    self.arm(node);
                 }
+                self.schedule_transmissions(node, transmissions);
+                if !deliveries.is_empty() {
+                    self.deliveries = self.deliveries.saturating_add(deliveries.len() as u64);
+                    self.delivered_at_us = self.now_us;
+                }
+                self.arm(node);
             }
         }
         Ok(())
@@ -499,8 +693,8 @@ impl Lab {
         partition_ms: u64,
         drop_first_acks: u32,
     ) -> LabResult {
-        let sender = self.nodes.get(&1).expect("sender").stats();
-        let receiver = self.nodes.get(&2).expect("receiver").stats();
+        let sender = self.nodes.get(&1).expect("sender").link.stats();
+        let receiver = self.nodes.get(&2).expect("receiver").link.stats();
         LabResult {
             method,
             partition_ms,
@@ -566,11 +760,105 @@ pub fn run_partition_experiment(
     Ok(lab.result(method, partition_ms, drop_first_acks))
 }
 
+pub fn run_neighbor_experiment() -> Result<NeighborLabResult, SimulationError> {
+    const CONVERGED_AT_US: u64 = 2_000_000;
+    const EXPIRED_AT_US: u64 = 8_000_000;
+    const REDISCOVERED_AT_US: u64 = 10_000_000;
+
+    let retry = RetryConfig::default();
+    let mut lab = Lab::new(retry)?;
+    lab.add_node(3, retry)?;
+    lab.add_node(4, retry)?;
+
+    for (node, first_beacon_us) in [(1, 0), (2, 500_000), (3, 1_000_000), (4, 1_500_000)] {
+        lab.enable_discovery(node, DiscoveryConfig::default(), first_beacon_us)?;
+    }
+
+    let link = LinkConfig {
+        delay_us: 5_000,
+        available: true,
+        received_power_dbm: -75,
+        snr_centi_db: 700,
+        ..LinkConfig::default()
+    };
+    for (left, right) in [(1, 2), (2, 3), (3, 4)] {
+        lab.set_link(left, right, link);
+        lab.set_link(right, left, link);
+    }
+    lab.set_link_available_at(2_100_000, 2, 3, false);
+    lab.set_link_available_at(2_100_000, 3, 2, false);
+    lab.set_link_available_at(8_100_000, 2, 3, true);
+    lab.set_link_available_at(8_100_000, 3, 2, true);
+
+    lab.advance_to(RunLimits {
+        deadline_us: CONVERGED_AT_US,
+        max_events: 10_000,
+    })?;
+    if !chain_is_converged(&lab) {
+        return Err(SimulationError::ScenarioFailed(
+            "neighbor chain did not converge",
+        ));
+    }
+
+    lab.advance_to(RunLimits {
+        deadline_us: EXPIRED_AT_US,
+        max_events: 10_000,
+    })?;
+    if lab.neighbor(2, 3).is_some() || lab.neighbor(3, 2).is_some() {
+        return Err(SimulationError::ScenarioFailed(
+            "broken middle link did not expire",
+        ));
+    }
+
+    lab.advance_to(RunLimits {
+        deadline_us: REDISCOVERED_AT_US,
+        max_events: 10_000,
+    })?;
+    if !chain_is_converged(&lab) {
+        return Err(SimulationError::ScenarioFailed(
+            "healed middle link did not rediscover",
+        ));
+    }
+
+    let (beacon_tx, beacon_rx) = (1..=4).fold((0_u64, 0_u64), |totals, node| {
+        let stats = lab.discovery_stats(node).expect("discovery enabled");
+        (
+            totals.0.saturating_add(stats.beacons_tx),
+            totals.1.saturating_add(stats.beacons_rx),
+        )
+    });
+    Ok(NeighborLabResult {
+        converged_at_us: CONVERGED_AT_US,
+        expired_at_us: EXPIRED_AT_US,
+        rediscovered_at_us: REDISCOVERED_AT_US,
+        beacon_tx,
+        beacon_rx,
+        airtime_us: lab.phy_stats.tx_airtime_us,
+        channel_airtime_us: lab.phy_stats.channel_airtime_us,
+        maximum_live_history: lab.maximum_live_history,
+    })
+}
+
+fn chain_is_converged(lab: &Lab) -> bool {
+    lab.neighbor_count(1) == 1
+        && lab.neighbor(1, 2).is_some()
+        && lab.neighbor_count(2) == 2
+        && lab.neighbor(2, 1).is_some()
+        && lab.neighbor(2, 3).is_some()
+        && lab.neighbor_count(3) == 2
+        && lab.neighbor(3, 2).is_some()
+        && lab.neighbor(3, 4).is_some()
+        && lab.neighbor_count(4) == 1
+        && lab.neighbor(4, 3).is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        ChannelConfig, Lab, LinkConfig, RunLimits, SimulationError, run_partition_experiment,
+        ChannelConfig, Lab, LinkConfig, RunLimits, SimulationError, run_neighbor_experiment,
+        run_partition_experiment,
     };
+    use tmr_core::neighbor::DiscoveryConfig;
     use tmr_core::reliable_link::{RetryConfig, RetryMethod};
 
     fn three_node_lab() -> Lab {
@@ -730,5 +1018,108 @@ mod tests {
         });
         assert_eq!(lab.deliveries, 0);
         assert!(lab.phy_stats.collisions >= 2);
+    }
+
+    #[test]
+    fn neighbor_chain_converges_expires_and_rediscovers() {
+        let result = run_neighbor_experiment().unwrap();
+        assert_eq!(result.converged_at_us, 2_000_000);
+        assert_eq!(result.expired_at_us, 8_000_000);
+        assert_eq!(result.rediscovered_at_us, 10_000_000);
+        assert!(result.beacon_tx > 0);
+        assert!(result.beacon_rx > 0);
+        assert!(result.airtime_us >= result.channel_airtime_us);
+        assert!(result.maximum_live_history > 0);
+    }
+
+    #[test]
+    fn beacons_are_one_hop_and_preserve_asymmetric_metrics() {
+        let retry = RetryConfig::default();
+        let mut lab = Lab::new(retry).unwrap();
+        lab.add_node(3, retry).unwrap();
+        lab.enable_discovery(1, DiscoveryConfig::default(), 0)
+            .unwrap();
+        lab.enable_discovery(2, DiscoveryConfig::default(), 500_000)
+            .unwrap();
+        lab.enable_discovery(3, DiscoveryConfig::default(), 1_000_000)
+            .unwrap();
+        lab.set_link(
+            1,
+            2,
+            LinkConfig {
+                available: true,
+                received_power_dbm: -67,
+                snr_centi_db: 825,
+                ..LinkConfig::default()
+            },
+        );
+        lab.set_link(2, 3, link(-80));
+        lab.advance_to(RunLimits {
+            deadline_us: 1_500_000,
+            max_events: 1_000,
+        })
+        .unwrap();
+
+        let observed = lab.neighbor(2, 1).unwrap();
+        assert_eq!(observed.metrics.rssi_centi_dbm, -6_700);
+        assert_eq!(observed.metrics.snr_centi_db, 825);
+        assert!(lab.neighbor(1, 2).is_none());
+        assert!(lab.neighbor(3, 2).is_some());
+        assert!(lab.neighbor(3, 1).is_none());
+        for node in lab.nodes.values() {
+            let stats = node.link.stats();
+            assert_eq!(
+                (stats.ack_tx, stats.retries, stats.custody_holds),
+                (0, 0, 0)
+            );
+        }
+    }
+
+    #[test]
+    fn simultaneous_beacons_collide() {
+        let mut lab = three_node_lab();
+        lab.enable_discovery(1, DiscoveryConfig::default(), 0)
+            .unwrap();
+        lab.enable_discovery(2, DiscoveryConfig::default(), 0)
+            .unwrap();
+        lab.enable_discovery(3, DiscoveryConfig::default(), 10_000_000)
+            .unwrap();
+        lab.set_link(1, 3, link(-80));
+        lab.set_link(2, 3, link(-80));
+        lab.advance_to(RunLimits {
+            deadline_us: 100_000,
+            max_events: 100,
+        })
+        .unwrap();
+        assert_eq!(lab.neighbor_count(3), 0);
+        assert_eq!(lab.phy_stats.collisions, 2);
+    }
+
+    #[test]
+    fn beacon_soak_keeps_history_bounded_and_airtime_exact() {
+        let retry = RetryConfig::default();
+        let mut lab = Lab::new(retry).unwrap();
+        let discovery = DiscoveryConfig {
+            beacon_interval_us: 100_000,
+            neighbor_timeout_us: 300_000,
+        };
+        lab.enable_discovery(1, discovery, 0).unwrap();
+        lab.enable_discovery(2, discovery, 50_000).unwrap();
+        lab.set_link(1, 2, link(-70));
+        lab.set_link(2, 1, link(-70));
+        lab.advance_to(RunLimits {
+            deadline_us: 100_000_000,
+            max_events: 100_000,
+        })
+        .unwrap();
+
+        assert!(lab.phy_stats.attempted >= 2_000);
+        assert_eq!(
+            lab.phy_stats.channel_airtime_us,
+            lab.phy_stats.tx_airtime_us
+        );
+        assert!(lab.history_stats().maximum_live_records < 64);
+        assert!(lab.history_stats().live_transmissions < 16);
+        assert!(lab.history_stats().live_receptions < 16);
     }
 }
