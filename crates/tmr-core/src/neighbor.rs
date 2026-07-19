@@ -43,6 +43,8 @@ pub struct NeighborEntry {
     pub sequence: u32,
     pub metrics: LinkMetrics,
     pub observations: u64,
+    pub received_beacons: u64,
+    pub expected_beacons: u64,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -57,6 +59,7 @@ pub enum Observation {
     Added,
     Updated,
     IgnoredSelf,
+    IgnoredSequence,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -190,10 +193,33 @@ impl NeighborDiscovery {
         }
 
         let observation = if let Some(neighbor) = self.neighbors.get_mut(&frame.source) {
+            let sequence_delta = frame.sequence.wrapping_sub(neighbor.sequence);
+            if sequence_delta == 0 || sequence_delta >= 1 << 31 {
+                return Ok(Observation::IgnoredSequence);
+            }
+
             neighbor.last_seen_us = observed_at_us;
             neighbor.sequence = frame.sequence;
             neighbor.metrics = metrics;
             neighbor.observations = neighbor.observations.saturating_add(1);
+
+            let max_plausible_gap = self.config.neighbor_timeout_us
+                / self.config.beacon_interval_us
+                + u64::from(
+                    !self
+                        .config
+                        .neighbor_timeout_us
+                        .is_multiple_of(self.config.beacon_interval_us),
+                );
+            if u64::from(sequence_delta) > max_plausible_gap {
+                neighbor.received_beacons = 1;
+                neighbor.expected_beacons = 1;
+            } else {
+                neighbor.received_beacons = neighbor.received_beacons.saturating_add(1);
+                neighbor.expected_beacons = neighbor
+                    .expected_beacons
+                    .saturating_add(u64::from(sequence_delta));
+            }
             Observation::Updated
         } else {
             self.neighbors.insert(
@@ -204,6 +230,8 @@ impl NeighborDiscovery {
                     sequence: frame.sequence,
                     metrics,
                     observations: 1,
+                    received_beacons: 1,
+                    expected_beacons: 1,
                 },
             );
             Observation::Added
@@ -337,5 +365,114 @@ mod tests {
             })
             .unwrap();
         assert_eq!(sent[1].sequence, 0);
+    }
+
+    #[test]
+    fn sequence_gaps_track_received_and_expected_beacons() {
+        let mut discovery = NeighborDiscovery::new(1, DiscoveryConfig::default(), 0).unwrap();
+        discovery
+            .observe(&beacon(2, 10), 100, LinkMetrics::default())
+            .unwrap();
+        discovery
+            .observe(&beacon(2, 12), 200, LinkMetrics::default())
+            .unwrap();
+        discovery
+            .observe(&beacon(2, 13), 300, LinkMetrics::default())
+            .unwrap();
+
+        let neighbor = discovery.get(2).unwrap();
+        assert_eq!(neighbor.received_beacons, 3);
+        assert_eq!(neighbor.expected_beacons, 4);
+        assert_eq!(neighbor.observations, 3);
+    }
+
+    #[test]
+    fn duplicate_and_reordered_sequences_do_not_refresh_neighbor_state() {
+        let mut discovery = NeighborDiscovery::new(1, DiscoveryConfig::default(), 0).unwrap();
+        let accepted = LinkMetrics {
+            rssi_centi_dbm: -9_000,
+            snr_centi_db: -200,
+        };
+        discovery.observe(&beacon(2, 10), 100, accepted).unwrap();
+
+        let ignored = LinkMetrics {
+            rssi_centi_dbm: -7_000,
+            snr_centi_db: 500,
+        };
+        assert_eq!(
+            discovery.observe(&beacon(2, 10), 200, ignored),
+            Ok(Observation::IgnoredSequence)
+        );
+        assert_eq!(
+            discovery.observe(&beacon(2, 9), 300, ignored),
+            Ok(Observation::IgnoredSequence)
+        );
+
+        let neighbor = discovery.get(2).unwrap();
+        assert_eq!(neighbor.last_seen_us, 100);
+        assert_eq!(neighbor.sequence, 10);
+        assert_eq!(neighbor.metrics, accepted);
+        assert_eq!(neighbor.observations, 1);
+        assert_eq!(neighbor.received_beacons, 1);
+        assert_eq!(neighbor.expected_beacons, 1);
+        assert_eq!(discovery.stats().beacons_rx, 1);
+    }
+
+    #[test]
+    fn received_sequence_wrap_is_a_single_forward_step() {
+        let mut discovery = NeighborDiscovery::new(1, DiscoveryConfig::default(), 0).unwrap();
+        discovery
+            .observe(&beacon(2, u32::MAX), 100, LinkMetrics::default())
+            .unwrap();
+        assert_eq!(
+            discovery.observe(&beacon(2, 0), 200, LinkMetrics::default()),
+            Ok(Observation::Updated)
+        );
+
+        let neighbor = discovery.get(2).unwrap();
+        assert_eq!(neighbor.sequence, 0);
+        assert_eq!(neighbor.received_beacons, 2);
+        assert_eq!(neighbor.expected_beacons, 2);
+    }
+
+    #[test]
+    fn implausible_forward_jump_restarts_delivery_estimator() {
+        let mut discovery = NeighborDiscovery::new(1, DiscoveryConfig::default(), 0).unwrap();
+        for (sequence, observed_at_us) in [(10, 100), (11, 200), (12, 300)] {
+            discovery
+                .observe(&beacon(2, sequence), observed_at_us, LinkMetrics::default())
+                .unwrap();
+        }
+        assert_eq!(discovery.get(2).unwrap().expected_beacons, 3);
+
+        discovery
+            .observe(&beacon(2, 16), 400, LinkMetrics::default())
+            .unwrap();
+        let neighbor = discovery.get(2).unwrap();
+        assert_eq!(neighbor.sequence, 16);
+        assert_eq!(neighbor.observations, 4);
+        assert_eq!(neighbor.received_beacons, 1);
+        assert_eq!(neighbor.expected_beacons, 1);
+    }
+
+    #[test]
+    fn expiry_removes_delivery_history_before_rediscovery() {
+        let mut discovery = NeighborDiscovery::new(1, DiscoveryConfig::default(), 0).unwrap();
+        discovery
+            .observe(&beacon(2, 10), 0, LinkMetrics::default())
+            .unwrap();
+        discovery
+            .observe(&beacon(2, 12), 100, LinkMetrics::default())
+            .unwrap();
+        assert_eq!(discovery.get(2).unwrap().expected_beacons, 3);
+
+        assert_eq!(discovery.expire(6_000_100), vec![2]);
+        discovery
+            .observe(&beacon(2, 20), 6_000_101, LinkMetrics::default())
+            .unwrap();
+        let neighbor = discovery.get(2).unwrap();
+        assert_eq!(neighbor.received_beacons, 1);
+        assert_eq!(neighbor.expected_beacons, 1);
+        assert_eq!(neighbor.observations, 1);
     }
 }

@@ -326,6 +326,20 @@ impl Modem {
         checked_transmit_result(&packet.body)
     }
 
+    pub fn cancel_transmit(&mut self) -> Result<bool, ModemError> {
+        let packet = self.request(
+            Kind::CancelTransmit,
+            Vec::new(),
+            Kind::CancelResult,
+            Duration::from_secs(2),
+        )?;
+        match parse_status(&packet.body)? {
+            0 => Ok(true),
+            -1 => Ok(false),
+            state => Err(ModemError::Radio(state)),
+        }
+    }
+
     pub fn cad(&mut self) -> Result<CadResult, ModemError> {
         let packet = self.request(
             Kind::Cad,
@@ -620,5 +634,25 @@ mod tests {
         assert_eq!(modem.ping().unwrap(), 1);
         assert_eq!(modem.backlog.len(), 1);
         assert_eq!(modem.backlog[0].request_id, 99);
+    }
+
+    #[test]
+    fn cancel_transmit_distinguishes_canceled_and_idle() {
+        let mut canceled_body = Vec::new();
+        put_u16(&mut canceled_body, 0);
+        let mut idle_body = Vec::new();
+        put_u16(&mut idle_body, (-1_i16).cast_unsigned());
+        let (mut pending, _) = modem([Packet {
+            kind: Kind::CancelResult,
+            request_id: 1,
+            body: canceled_body,
+        }]);
+        let (mut idle, _) = modem([Packet {
+            kind: Kind::CancelResult,
+            request_id: 1,
+            body: idle_body,
+        }]);
+        assert!(matches!(pending.cancel_transmit(), Ok(true)));
+        assert!(matches!(idle.cancel_transmit(), Ok(false)));
     }
 }

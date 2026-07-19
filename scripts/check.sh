@@ -22,3 +22,7 @@ for method in fixed linear exponential; do
 done
 
 cargo run -q -p tmr-sim -- --scenario neighbors
+
+for score_method in signal delivery balanced; do
+  cargo run -q -p tmr-sim -- --scenario link-scoring --score-method "$score_method"
+done

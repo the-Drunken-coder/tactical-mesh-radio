@@ -59,6 +59,24 @@ provisional `u16` source identifies the neighbor until durable node identity,
 administrator key provisioning, callsign handling, and authentication are
 designed together before the on-air format is frozen.
 
+## Link-scoring boundary
+
+Link scoring consumes only the local receiver's neighbor observations. Signal
+quality normalizes RSSI and SNR, delivery quality uses wrap-aware beacon
+sequence gaps, and the balanced method takes the lower component. Scores are
+deterministic integers from 0 through 1000; thresholds and the minimum expected
+beacon-opportunity count are explicit configuration rather than hidden
+radio-driver policy.
+
+Duplicate and reordered beacons do not refresh a neighbor or improve its
+delivery estimate. Expiry removes the estimate, so rediscovery must establish
+the configured minimum expected beacon-opportunity count again. A stable
+node-ID tie-break makes selection reproducible, but a score is directional: an
+inbound observation is not evidence that the reverse link is equally good.
+
+The scoring seam does not forward traffic or advertise routes. Gradient and
+source-route behavior remain separate protocol slices.
+
 ## Reliable-delivery tradeoff
 
 Per-destination sequencing and the 63-frame selective-repeat span protect an

@@ -4,10 +4,16 @@ use std::error::Error;
 use std::fmt::{Display, Formatter};
 use tmr_core::airtime::{LoraModemConfig, lora_airtime_us};
 use tmr_core::frame::{Frame, FrameType, MAX_RADIO_FRAME_BYTES};
+use tmr_core::link_score::{
+    LinkScore, LinkScoringConfig, LinkScoringError, LinkScoringMethod, score_neighbor,
+    select_best_neighbor,
+};
 use tmr_core::neighbor::{
     DiscoveryConfig, DiscoveryError, DiscoveryStats, LinkMetrics, NeighborDiscovery, NeighborEntry,
 };
-use tmr_core::reliable_link::{LinkError, ReliableLink, RetryConfig, RetryMethod, TransmitOutcome};
+use tmr_core::reliable_link::{
+    LinkError, LinkStats, ReliableLink, RetryConfig, RetryMethod, TransmitOutcome,
+};
 use tmr_core::{BROADCAST_NODE, NodeId};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -135,6 +141,7 @@ pub struct RunLimits {
 pub enum SimulationError {
     Link(LinkError),
     Discovery(DiscoveryError),
+    Scoring(LinkScoringError),
     ScenarioFailed(&'static str),
     TimeLimit { next_event_us: u64 },
     EventLimit { processed: u64 },
@@ -157,6 +164,12 @@ impl From<LinkError> for SimulationError {
 impl From<DiscoveryError> for SimulationError {
     fn from(error: DiscoveryError) -> Self {
         Self::Discovery(error)
+    }
+}
+
+impl From<LinkScoringError> for SimulationError {
+    fn from(error: LinkScoringError) -> Self {
+        Self::Scoring(error)
     }
 }
 
@@ -216,6 +229,29 @@ pub struct NeighborLabResult {
     pub airtime_us: u64,
     pub channel_airtime_us: u64,
     pub maximum_live_history: usize,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LinkScoringSnapshot {
+    pub at_us: u64,
+    pub observer: NodeId,
+    pub candidates: Vec<LinkScore>,
+    pub selected_neighbor: Option<NodeId>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LinkScoringLabResult {
+    pub method: LinkScoringMethod,
+    pub disappeared_at_us: u64,
+    pub baseline: LinkScoringSnapshot,
+    pub asymmetric: LinkScoringSnapshot,
+    pub expired: LinkScoringSnapshot,
+    pub rediscovered: LinkScoringSnapshot,
+    pub beacon_tx: u64,
+    pub beacon_rx: u64,
+    pub airtime_us: u64,
+    pub channel_airtime_us: u64,
+    pub collisions: u64,
 }
 
 pub struct Lab {
@@ -839,6 +875,190 @@ pub fn run_neighbor_experiment() -> Result<NeighborLabResult, SimulationError> {
     })
 }
 
+pub fn run_link_scoring_experiment(
+    method: LinkScoringMethod,
+) -> Result<LinkScoringLabResult, SimulationError> {
+    const BASELINE_AT_US: u64 = 8_100_000;
+    const DISAPPEARED_AT_US: u64 = 8_200_000;
+    const EXPIRED_AT_US: u64 = 14_300_000;
+    const RESTORED_AT_US: u64 = 14_400_000;
+    const REDISCOVERED_AT_US: u64 = 26_100_000;
+
+    let mut lab = link_scoring_lab()?;
+    lab.set_link_available_at(DISAPPEARED_AT_US, 2, 1, false);
+    lab.set_link_available_at(RESTORED_AT_US, 2, 1, true);
+
+    lab.advance_to(RunLimits {
+        deadline_us: BASELINE_AT_US,
+        max_events: 10_000,
+    })?;
+    let baseline = scoring_snapshot(&lab, 1, BASELINE_AT_US, method)?;
+    let asymmetric = scoring_snapshot(&lab, 2, BASELINE_AT_US, method)?;
+    if baseline.candidates.len() != 2 || asymmetric.candidates.len() != 1 {
+        return Err(SimulationError::ScenarioFailed(
+            "link scoring candidates did not become eligible",
+        ));
+    }
+    let expected_baseline = match method {
+        LinkScoringMethod::Signal => 2,
+        LinkScoringMethod::Delivery | LinkScoringMethod::Balanced => 3,
+    };
+    if baseline.selected_neighbor != Some(expected_baseline) {
+        return Err(SimulationError::ScenarioFailed(
+            "link scoring method selected the wrong baseline candidate",
+        ));
+    }
+    let forward = baseline
+        .candidates
+        .iter()
+        .find(|candidate| candidate.node == 2)
+        .expect("candidate checked above");
+    let reverse = asymmetric
+        .candidates
+        .first()
+        .expect("candidate checked above");
+    if forward.signal_score == reverse.signal_score {
+        return Err(SimulationError::ScenarioFailed(
+            "asymmetric link produced identical signal scores",
+        ));
+    }
+
+    lab.advance_to(RunLimits {
+        deadline_us: EXPIRED_AT_US,
+        max_events: 10_000,
+    })?;
+    let expired = scoring_snapshot(&lab, 1, EXPIRED_AT_US, method)?;
+    if expired.candidates.len() != 1 || expired.selected_neighbor != Some(3) {
+        return Err(SimulationError::ScenarioFailed(
+            "disappeared scoring candidate did not expire",
+        ));
+    }
+
+    lab.advance_to(RunLimits {
+        deadline_us: REDISCOVERED_AT_US,
+        max_events: 10_000,
+    })?;
+    let rediscovered = scoring_snapshot(&lab, 1, REDISCOVERED_AT_US, method)?;
+    if rediscovered.candidates.len() != 2
+        || rediscovered.selected_neighbor != Some(expected_baseline)
+    {
+        return Err(SimulationError::ScenarioFailed(
+            "restored scoring candidate did not become eligible",
+        ));
+    }
+
+    if lab.phy_stats.collisions != 0
+        || lab
+            .nodes
+            .values()
+            .any(|node| node.link.stats() != LinkStats::default())
+    {
+        return Err(SimulationError::ScenarioFailed(
+            "beacon scoring caused collision or reliable-link behavior",
+        ));
+    }
+
+    let (beacon_tx, beacon_rx) = (1..=3).fold((0_u64, 0_u64), |totals, node| {
+        let stats = lab.discovery_stats(node).expect("discovery enabled");
+        (
+            totals.0.saturating_add(stats.beacons_tx),
+            totals.1.saturating_add(stats.beacons_rx),
+        )
+    });
+    Ok(LinkScoringLabResult {
+        method,
+        disappeared_at_us: DISAPPEARED_AT_US,
+        baseline,
+        asymmetric,
+        expired,
+        rediscovered,
+        beacon_tx,
+        beacon_rx,
+        airtime_us: lab.phy_stats.tx_airtime_us,
+        channel_airtime_us: lab.phy_stats.channel_airtime_us,
+        collisions: lab.phy_stats.collisions,
+    })
+}
+
+fn link_scoring_lab() -> Result<Lab, SimulationError> {
+    let retry = RetryConfig::default();
+    let mut lab = Lab::new(retry)?;
+    lab.add_node(3, retry)?;
+
+    // Stagger every transmitter by half a second so configured loss cannot be
+    // confused with an RF collision.
+    for (node, first_beacon_us) in [(1, 1_000_000), (2, 0), (3, 500_000)] {
+        lab.enable_discovery(node, DiscoveryConfig::default(), first_beacon_us)?;
+    }
+    lab.set_link(
+        2,
+        1,
+        LinkConfig {
+            delay_us: 5_000,
+            available: true,
+            drop_every: 2,
+            received_power_dbm: -72,
+            snr_centi_db: 400,
+            ..LinkConfig::default()
+        },
+    );
+    lab.set_link(
+        3,
+        1,
+        LinkConfig {
+            delay_us: 5_000,
+            available: true,
+            received_power_dbm: -88,
+            snr_centi_db: 0,
+            ..LinkConfig::default()
+        },
+    );
+    // The reverse observation is deliberately weaker, proving that scores are
+    // local and directional instead of silently assuming a symmetric link.
+    lab.set_link(
+        1,
+        2,
+        LinkConfig {
+            delay_us: 5_000,
+            available: true,
+            received_power_dbm: -100,
+            snr_centi_db: -500,
+            ..LinkConfig::default()
+        },
+    );
+    Ok(lab)
+}
+
+fn scoring_snapshot(
+    lab: &Lab,
+    observer: NodeId,
+    at_us: u64,
+    method: LinkScoringMethod,
+) -> Result<LinkScoringSnapshot, SimulationError> {
+    let discovery = lab
+        .nodes
+        .get(&observer)
+        .and_then(|node| node.discovery.as_ref())
+        .ok_or(SimulationError::ScenarioFailed(
+            "scoring observer has no discovery state",
+        ))?;
+    let config = LinkScoringConfig::default();
+    let mut candidates = Vec::new();
+    for neighbor in discovery.neighbors() {
+        if let Some(score) = score_neighbor(neighbor, at_us, method, config)? {
+            candidates.push(score);
+        }
+    }
+    let selected_neighbor =
+        select_best_neighbor(discovery.neighbors(), at_us, method, config)?.map(|score| score.node);
+    Ok(LinkScoringSnapshot {
+        at_us,
+        observer,
+        candidates,
+        selected_neighbor,
+    })
+}
+
 fn chain_is_converged(lab: &Lab) -> bool {
     lab.neighbor_count(1) == 1
         && lab.neighbor(1, 2).is_some()
@@ -855,9 +1075,10 @@ fn chain_is_converged(lab: &Lab) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        ChannelConfig, Lab, LinkConfig, RunLimits, SimulationError, run_neighbor_experiment,
-        run_partition_experiment,
+        ChannelConfig, Lab, LinkConfig, RunLimits, SimulationError, run_link_scoring_experiment,
+        run_neighbor_experiment, run_partition_experiment,
     };
+    use tmr_core::link_score::LinkScoringMethod;
     use tmr_core::neighbor::DiscoveryConfig;
     use tmr_core::reliable_link::{RetryConfig, RetryMethod};
 
@@ -1030,6 +1251,79 @@ mod tests {
         assert!(result.beacon_rx > 0);
         assert!(result.airtime_us >= result.channel_airtime_us);
         assert!(result.maximum_live_history > 0);
+    }
+
+    #[test]
+    fn link_scoring_methods_choose_the_expected_candidate() {
+        for (method, expected) in [
+            (LinkScoringMethod::Signal, 2),
+            (LinkScoringMethod::Delivery, 3),
+            (LinkScoringMethod::Balanced, 3),
+        ] {
+            let result = run_link_scoring_experiment(method).unwrap();
+            assert_eq!(result.baseline.selected_neighbor, Some(expected));
+            assert_eq!(result.rediscovered.selected_neighbor, Some(expected));
+            assert_eq!(result.expired.selected_neighbor, Some(3));
+            assert_eq!(result.expired.candidates.len(), 1);
+            assert_eq!(result.collisions, 0);
+            assert!(result.airtime_us >= result.channel_airtime_us);
+        }
+    }
+
+    #[test]
+    fn link_scoring_exposes_loss_components_and_asymmetry() {
+        let result = run_link_scoring_experiment(LinkScoringMethod::Balanced).unwrap();
+        let strong_lossy = result
+            .baseline
+            .candidates
+            .iter()
+            .find(|candidate| candidate.node == 2)
+            .unwrap();
+        let weaker_stable = result
+            .baseline
+            .candidates
+            .iter()
+            .find(|candidate| candidate.node == 3)
+            .unwrap();
+
+        assert_eq!(
+            (
+                strong_lossy.received_beacons,
+                strong_lossy.expected_beacons,
+                strong_lossy.signal_score,
+                strong_lossy.delivery_score,
+                strong_lossy.final_score,
+            ),
+            (3, 5, 955, 600, 600)
+        );
+        assert_eq!(
+            (
+                weaker_stable.received_beacons,
+                weaker_stable.expected_beacons,
+                weaker_stable.signal_score,
+                weaker_stable.delivery_score,
+                weaker_stable.final_score,
+            ),
+            (4, 4, 695, 1_000, 695)
+        );
+        assert_eq!(result.asymmetric.observer, 2);
+        assert_eq!(result.asymmetric.selected_neighbor, Some(1));
+        assert_eq!(result.asymmetric.candidates[0].signal_score, 450);
+        assert_ne!(
+            strong_lossy.signal_score,
+            result.asymmetric.candidates[0].signal_score
+        );
+
+        let rediscovered = result
+            .rediscovered
+            .candidates
+            .iter()
+            .find(|candidate| candidate.node == 2)
+            .unwrap();
+        assert_eq!(
+            (rediscovered.received_beacons, rediscovered.expected_beacons),
+            (3, 5)
+        );
     }
 
     #[test]
