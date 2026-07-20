@@ -24,6 +24,8 @@ The reliable-link and one-hop neighbor-discovery slices are running:
 - the Rust link engine validated through both connected USB radio modems
 - versioned one-hop broadcast beacons at a 2-second default interval
 - expiring neighbor tables with last-seen RSSI/SNR observations
+- deterministic signal, delivery, and balanced link scoring
+- wrap-aware beacon delivery accounting with stable best-neighbor selection
 - deterministic four-node topology churn and collision coverage
 - bounded simulator PHY history with incremental channel-airtime accounting
 
@@ -37,10 +39,13 @@ three methods; see
 [`docs/calibration/2026-07-19-mesh-link.md`](docs/calibration/2026-07-19-mesh-link.md)
 and
 [`docs/calibration/2026-07-19-rust-modem.md`](docs/calibration/2026-07-19-rust-modem.md).
+The link-scoring slice and the complete reliable-link bench regression were
+then verified on the same radios without reflashing; see
+[`docs/calibration/2026-07-19-link-scoring.md`](docs/calibration/2026-07-19-link-scoring.md).
 
-This is not routed multi-hop mesh yet. Link scoring and gradient/source-route
-selection are the next protocol slice. Durable identity, authentication,
-time synchronization, and scheduled MAC behavior also remain ahead.
+This is not routed multi-hop mesh yet. Gradient uplink and source-routed
+downlink are the next protocol slices. Durable identity, authentication, time
+synchronization, and scheduled MAC behavior also remain ahead.
 
 ## Build and test
 
@@ -51,6 +56,7 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -q -p tmr-sim -- --method fixed
 cargo run -q -p tmr-sim -- --scenario neighbors
+cargo run -q -p tmr-sim -- --scenario link-scoring --score-method balanced
 ```
 
 Or run the same sequence with:

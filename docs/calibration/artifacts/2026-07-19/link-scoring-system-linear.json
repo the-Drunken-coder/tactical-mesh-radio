@@ -1,0 +1,12 @@
+{
+  "verdict": "VERIFIED",
+  "scenario": "link",
+  "method": "linear",
+  "modems": {"a": {"port":"/dev/cu.usbserial-0001","ping_clock_us":1345291,"firmware_version":1,"capabilities":31,"max_rf_bytes":255,"config":{"frequency_hz":915800000,"bandwidth_hz":500000,"spreading_factor":7,"coding_rate":5,"power_dbm":-9,"preamble_symbols":8,"sync_word":"private-0x12"}}, "b": {"port":"/dev/cu.usbserial-2","ping_clock_us":1335706,"firmware_version":1,"capabilities":31,"max_rf_bytes":255,"config":{"frequency_hz":915800000,"bandwidth_hz":500000,"spreading_factor":7,"coding_rate":5,"power_dbm":-9,"preamble_symbols":8,"sync_word":"private-0x12"}}},
+  "modem_contract": {"rejection_ms": 4, "configuration_rollback": true, "phantom_receive_absent": true, "cad_receive_recovered": true},
+  "timestamped_tx": {"deadline_us": 2490071, "called_us": 2490075, "error_us": 4, "setup_us": 1168, "radio_tx_us": 11839, "cleanup_us": 136},
+  "normal_bidirectional": true,
+  "lost_ack": {"retries": 1, "duplicates": 1, "deliveries": 1},
+  "partition": {"attempts": 4, "retries": 3, "custody_holds": 1, "deliveries": 1},
+  "final_idle": {"modem_a_receive_disabled": true, "modem_b_receive_disabled": true}
+}

@@ -45,6 +45,20 @@ The neighbor-discovery slice adds:
 - explicit first-beacon phases so a future slot scheduler owns timing policy
 - no ACK, retry, custody, or forwarding for beacon traffic
 
+The link-scoring experiment consumes those observations without changing the
+beacon wire format. Three explicit methods are available:
+
+- `signal`: normalized RSSI/SNR quality
+- `delivery`: received versus expected beacons inferred from sequence gaps
+- `balanced`: the lower of signal and delivery quality
+
+Scores range from 0 through 1000 and require three expected beacon opportunities
+by default; sequence gaps therefore count toward eligibility while lowering the
+delivery score. Scores describe the observed inbound direction only. Simulator
+comparisons use a strong-but-lossy link, a weaker stable link, asymmetric
+reception, expiry, and rediscovery; no method is yet declared the production
+routing default.
+
 The retry timing methods are intentionally small alternatives in Rust's
 `RetryConfig`; none is declared best. New behavior should be introduced at the
 narrowest point that distinguishes it. Add a new enum/config value before
@@ -59,6 +73,9 @@ cargo run -q -p tmr-sim -- --method fixed
 cargo run -q -p tmr-sim -- --method linear
 cargo run -q -p tmr-sim -- --method exponential
 cargo run -q -p tmr-sim -- --scenario neighbors
+cargo run -q -p tmr-sim -- --scenario link-scoring --score-method signal
+cargo run -q -p tmr-sim -- --scenario link-scoring --score-method delivery
+cargo run -q -p tmr-sim -- --scenario link-scoring --score-method balanced
 ```
 
 Each command emits one JSON record. The default scenario partitions the data
@@ -110,10 +127,24 @@ durable identities.
 Every candidate behavior must run unchanged in the deterministic simulator and
 Rust host harness; only raw radio operations cross the serial boundary.
 
+The scoring bench scenario sends at most 16 small beacons sequentially across
+the two radios. It validates baseline scoring, one deliberately missed beacon,
+six-second expiry, and three-sample rediscovery in both directions:
+
+```sh
+cargo run -q -p tmr-host -- \
+  --scenario link-scoring \
+  --port-a /dev/cu.usbserial-0001 \
+  --port-b /dev/cu.usbserial-2 \
+  --output result.json
+```
+
+Resolve live ports, confirm antennas, and verify modem information before each
+run. The harness configures the existing -9 dBm Part 15 profile and reports a
+verified artifact only after both modems return to receive-disabled idle.
+
 ## What comes next
 
-Candidate link-scoring methods can now use recorded neighbor observations with
-the same experiment pattern: explicit alternatives, scripted faults, and
-recorded metrics. Gradient uplink and source-routed downlink begin only after
-that scoring seam is evidence-backed; there is still no exception to the
-no-flooding rule.
+Gradient uplink is the next protocol slice after the scoring evidence is
+recorded. Source-routed downlink follows separately; there is still no
+exception to the no-flooding rule.
