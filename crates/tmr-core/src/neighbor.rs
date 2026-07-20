@@ -194,15 +194,6 @@ impl NeighborDiscovery {
 
         let observation = if let Some(neighbor) = self.neighbors.get_mut(&frame.source) {
             let sequence_delta = frame.sequence.wrapping_sub(neighbor.sequence);
-            if sequence_delta == 0 || sequence_delta >= 1 << 31 {
-                return Ok(Observation::IgnoredSequence);
-            }
-
-            neighbor.last_seen_us = observed_at_us;
-            neighbor.sequence = frame.sequence;
-            neighbor.metrics = metrics;
-            neighbor.observations = neighbor.observations.saturating_add(1);
-
             let max_plausible_gap = self.config.neighbor_timeout_us
                 / self.config.beacon_interval_us
                 + u64::from(
@@ -211,7 +202,22 @@ impl NeighborDiscovery {
                         .neighbor_timeout_us
                         .is_multiple_of(self.config.beacon_interval_us),
                 );
-            if u64::from(sequence_delta) > max_plausible_gap {
+            let restarted = sequence_delta >= 1 << 31
+                && u64::from(frame.sequence) <= max_plausible_gap
+                && observed_at_us
+                    >= neighbor
+                        .last_seen_us
+                        .saturating_add(self.config.beacon_interval_us);
+            if sequence_delta == 0 || (sequence_delta >= 1 << 31 && !restarted) {
+                return Ok(Observation::IgnoredSequence);
+            }
+
+            neighbor.last_seen_us = observed_at_us;
+            neighbor.sequence = frame.sequence;
+            neighbor.metrics = metrics;
+            neighbor.observations = neighbor.observations.saturating_add(1);
+
+            if restarted || u64::from(sequence_delta) > max_plausible_gap {
                 neighbor.received_beacons = 1;
                 neighbor.expected_beacons = 1;
             } else {
@@ -407,6 +413,10 @@ mod tests {
             discovery.observe(&beacon(2, 9), 300, ignored),
             Ok(Observation::IgnoredSequence)
         );
+        assert_eq!(
+            discovery.observe(&beacon(2, 1), 400, ignored),
+            Ok(Observation::IgnoredSequence)
+        );
 
         let neighbor = discovery.get(2).unwrap();
         assert_eq!(neighbor.last_seen_us, 100);
@@ -416,6 +426,33 @@ mod tests {
         assert_eq!(neighbor.received_beacons, 1);
         assert_eq!(neighbor.expected_beacons, 1);
         assert_eq!(discovery.stats().beacons_rx, 1);
+    }
+
+    #[test]
+    fn sender_restart_resets_delivery_estimator_without_waiting_for_expiry() {
+        let mut discovery = NeighborDiscovery::new(1, DiscoveryConfig::default(), 0).unwrap();
+        for (sequence, observed_at_us) in [(10, 0), (11, 2_000_000), (12, 4_000_000)] {
+            discovery
+                .observe(&beacon(2, sequence), observed_at_us, LinkMetrics::default())
+                .unwrap();
+        }
+
+        let restarted_metrics = LinkMetrics {
+            rssi_centi_dbm: -7_500,
+            snr_centi_db: 300,
+        };
+        assert_eq!(
+            discovery.observe(&beacon(2, 1), 6_000_000, restarted_metrics),
+            Ok(Observation::Updated)
+        );
+
+        let neighbor = discovery.get(2).unwrap();
+        assert_eq!(neighbor.last_seen_us, 6_000_000);
+        assert_eq!(neighbor.sequence, 1);
+        assert_eq!(neighbor.metrics, restarted_metrics);
+        assert_eq!(neighbor.observations, 4);
+        assert_eq!(neighbor.received_beacons, 1);
+        assert_eq!(neighbor.expected_beacons, 1);
     }
 
     #[test]

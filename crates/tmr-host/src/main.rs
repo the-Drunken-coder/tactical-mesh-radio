@@ -980,6 +980,16 @@ fn write_new_artifact(path: &std::path::Path, artifact: &str) -> Result<(), std:
     file.write_all(artifact.as_bytes())
 }
 
+fn ensure_artifact_path_available(path: &std::path::Path) -> Result<(), std::io::Error> {
+    if path.try_exists()? {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            format!("output already exists: {}", path.display()),
+        ));
+    }
+    Ok(())
+}
+
 fn run() -> Result<(), Box<dyn Error>> {
     let options = match parse_options()? {
         ParseOutcome::Help => {
@@ -988,6 +998,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
         ParseOutcome::Run(options) => options,
     };
+    ensure_artifact_path_available(&options.output)?;
     match (
         fs::canonicalize(&options.port_a),
         fs::canonicalize(&options.port_b),
@@ -1071,7 +1082,8 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::{
-        ParseOutcome, Scenario, json_string, parse_options_from, usage, write_new_artifact,
+        ParseOutcome, Scenario, ensure_artifact_path_available, json_string, parse_options_from,
+        usage, write_new_artifact,
     };
     use std::fs;
     use std::path::PathBuf;
@@ -1158,6 +1170,9 @@ mod tests {
         ));
         let _ = fs::remove_file(&path);
         write_new_artifact(&path, "first").unwrap();
+        let error = ensure_artifact_path_available(&path).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+        assert!(error.to_string().contains("output already exists"));
         assert!(write_new_artifact(&path, "second").is_err());
         assert_eq!(fs::read_to_string(&path).unwrap(), "first");
         fs::remove_file(path).unwrap();
