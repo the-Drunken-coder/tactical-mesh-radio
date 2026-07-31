@@ -16,3 +16,9 @@ Read `CONTEXT.md` before making design or protocol changes. It is the project au
 - Keep Part 15 as the default regulatory mode until the operator records a granted callsign.
 
 If the project exposes a surprising behavior or trap, tell the developer and record it here for the next agent.
+
+## General implementation principles
+
+- Do not preserve backward compatibility.
+- Choose the simplest implementation that fully meets the current requirements.
+- Prefer established, well-maintained libraries over custom implementations.
